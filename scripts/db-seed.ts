@@ -13,8 +13,8 @@ import { seed } from "../src/server/db/seed";
 import { env } from "../src/server/env.server";
 
 const client = postgres(env().DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} });
-const adminEmail = process.env.SEED_ADMIN_EMAIL;
-const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+const adminEmail = process.env["SEED_ADMIN_EMAIL"];
+const adminPassword = process.env["SEED_ADMIN_PASSWORD"];
 if (adminPassword && passwordProblem(adminPassword)) {
   console.error(`SEED_ADMIN_PASSWORD rejected: ${passwordProblem(adminPassword)}`);
   process.exit(1);
@@ -23,7 +23,7 @@ try {
   const done = await seed(drizzle(client, { schema }) as unknown as Db, {
     ...(adminEmail ? { adminEmail } : {}),
     ...(adminPassword ? { adminPassword } : {}),
-    ...(process.env.SEED_ADMIN_NAME ? { adminName: process.env.SEED_ADMIN_NAME } : {}),
+    ...(process.env["SEED_ADMIN_NAME"] ? { adminName: process.env["SEED_ADMIN_NAME"] } : {}),
     hashPassword,
   });
   console.log(

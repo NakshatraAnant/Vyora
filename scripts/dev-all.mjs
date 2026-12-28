@@ -26,9 +26,16 @@ const exec = (args) =>
     run(args).on("exit", (c) => (c === 0 ? res() : rej(new Error(`${args.join(" ")} failed`)))),
   );
 
-const db = run(["run", "db:start"]);
+// Two servers on one data folder can damage it, so use the database that is already running.
+const alreadyRunning = await new Promise((resolve) => {
+  const s = net.connect(54329, "127.0.0.1");
+  s.once("connect", () => (s.end(), resolve(true)));
+  s.once("error", () => resolve(false));
+});
+if (alreadyRunning) console.log("Using the database already running on port 54329.");
+const db = alreadyRunning ? null : run(["run", "db:start"]);
 const stop = () => {
-  db.kill();
+  db?.kill();
   process.exit();
 };
 process.on("SIGINT", stop);

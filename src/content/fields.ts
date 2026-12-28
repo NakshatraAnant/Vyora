@@ -17,6 +17,8 @@ export type FieldSpec =
       path?: boolean;
     }
   | { type: "image"; key: string; label: string; help?: string }
+  | { type: "number"; key: string; label: string; help?: string; min: number; max: number }
+  | { type: "boolean"; key: string; label: string; help?: string }
   | { type: "list"; key: string; label: string; help?: string; max?: number }
   | { type: "items"; key: string; label: string; help?: string; fields: FieldSpec[]; max?: number };
 
@@ -50,6 +52,10 @@ function fieldSchema(f: FieldSpec): z.ZodTypeAny {
     }
     case "image":
       return imageRefSchema;
+    case "number":
+      return z.number().min(f.min).max(f.max);
+    case "boolean":
+      return z.boolean();
     case "list":
       return z.array(z.string().trim().min(1).max(300)).max(f.max ?? 40);
     case "items":

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { adminGetBlock, adminResetBlock, adminSaveBlock } from "@/functions/admin-content";
 import { decodeError } from "@/lib/client-errors";
 import type { Json } from "@/lib/validation";
+import { HistoryCard } from "@/components/admin/HistoryCard";
 import { BlockFields } from "@/components/admin/BlockEditor";
 import { Button, Card, ErrorNote, Loading, PageHeader } from "@/components/admin/ui";
 import { useCan } from "@/components/admin/session";
@@ -22,8 +23,20 @@ const PREVIEW: Record<string, string> = {
   "page.materials": "/materials",
   "page.insights": "/insights",
   "page.contact": "/contact",
+  "page.philosophy": "/philosophy",
+  "page.process": "/process",
+  "page.faqs": "/faqs",
+  "page.consultation": "/consultation",
+  "page.estimate": "/estimate",
+  "page.brief": "/brief",
+  "page.inspiration": "/inspiration",
+  "page.partners": "/partners",
+  "page.locations": "/locations",
   "page.privacy": "/privacy",
   "page.terms": "/terms",
+  "page.service-scope": "/service-scope",
+  "page.cancellation": "/cancellation",
+  "page.disclosures": "/disclosures",
 };
 
 function BlockPage() {
@@ -43,6 +56,7 @@ function BlockPage() {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["admin", "block", key] }),
       qc.invalidateQueries({ queryKey: ["admin", "blocks"] }),
+      qc.invalidateQueries({ queryKey: ["admin", "revisions", "site_content", key] }),
     ]);
   };
   const save = useMutation({
@@ -119,6 +133,9 @@ function BlockPage() {
           />
         </fieldset>
       </Card>
+      <div className="mt-6 max-w-xl">
+        <HistoryCard type="site_content" id={key} disabled={readOnly} onRestore={setValue} />
+      </div>
     </>
   );
 }

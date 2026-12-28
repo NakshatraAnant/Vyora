@@ -24,7 +24,7 @@ if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
   console.error('Usage: npm run admin:create -- --email you@example.com [--name "Name"]');
   process.exit(1);
 }
-let password = process.env.ADMIN_PASSWORD;
+let password = process.env["ADMIN_PASSWORD"];
 if (!password) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   password = await rl.question(`Password (${PASSWORD_RULES}): `);

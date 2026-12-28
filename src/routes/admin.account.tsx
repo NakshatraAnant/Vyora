@@ -6,6 +6,7 @@ import { changePassword } from "@/functions/auth";
 import { decodeError } from "@/lib/client-errors";
 import { PERMISSIONS } from "@/lib/permissions";
 import { Button, Card, PageHeader, TextInput } from "@/components/admin/ui";
+import { MfaCard } from "@/components/admin/MfaCard";
 import { useAdminUser } from "@/components/admin/session";
 
 export const Route = createFileRoute("/admin/account")({ component: Account });
@@ -69,6 +70,7 @@ function Account() {
             </Button>
           </div>
         </Card>
+        <MfaCard />
         <Card title="What you can do">
           <ul className="space-y-1 text-sm">
             {user.permissions.map((p) => (

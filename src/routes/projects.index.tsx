@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { getProjectsData } from "@/functions/public";
 import { imageSrc } from "@/lib/media";
 import { seoHead } from "@/lib/seo";
+import { Img } from "@/components/site/Img";
 import { PageHero } from "@/components/site/PageHero";
 import { ConceptTag } from "@/components/site/Primitives";
 import { CtaBand } from "@/components/site/CtaBand";
@@ -56,8 +57,7 @@ function Projects() {
         alt={c.heroAlt}
       />
       <section className="container-lux py-20 md:py-28">
-        <div
-          role="tablist"
+        <nav
           aria-label="Filter projects"
           className="flex flex-wrap gap-2 border-b border-border pb-6"
         >
@@ -66,21 +66,20 @@ function Projects() {
               key={cat}
               to="/projects"
               search={cat === "All" ? {} : { category: cat }}
-              role="tab"
-              aria-selected={active === cat}
-              className={`px-4 py-2 text-xs uppercase tracking-[0.18em] transition-colors ${active === cat ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              aria-current={active === cat ? "true" : undefined}
+              className={`px-4 py-2 text-sm transition-colors ${active === cat ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               {cat}
             </Link>
           ))}
-        </div>
+        </nav>
         <motion.div layout className="mt-14 columns-1 gap-8 sm:columns-2 lg:columns-3">
           <AnimatePresence mode="popLayout">
             {list.map((p, i) => (
               <motion.div
                 key={p.slug}
                 layout
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
@@ -88,10 +87,10 @@ function Projects() {
               >
                 <Link to="/projects/$slug" params={{ slug: p.slug }} className="group block">
                   <div className={`overflow-hidden bg-muted ${aspects[i % aspects.length]}`}>
-                    <img
+                    <Img
                       src={imageSrc(p.image.ref)}
-                      alt={p.image.alt || `${p.title} — concept visualisation`}
-                      loading="lazy"
+                      alt={p.image.alt || p.title}
+                      sizes="(min-width: 64rem) 30vw, (min-width: 40rem) 46vw, 100vw"
                       className="h-full w-full object-cover transition-transform duration-[1600ms] group-hover:scale-105"
                     />
                   </div>
@@ -113,9 +112,7 @@ function Projects() {
           </AnimatePresence>
         </motion.div>
         {list.length === 0 && (
-          <p className="py-20 text-center text-muted-foreground">
-            No concepts in this category yet.
-          </p>
+          <p className="py-20 text-center text-muted-foreground">Nothing in this category yet.</p>
         )}
       </section>
       <CtaBand />

@@ -16,7 +16,7 @@ export function PageError({ error, reset }: ErrorComponentProps) {
           void router.invalidate();
           reset();
         }}
-        className="mt-10 bg-primary px-7 py-4 text-xs font-medium uppercase tracking-[0.2em] text-primary-foreground transition-colors hover:bg-bronze"
+        className="mt-10 bg-primary px-7 py-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-bronze"
       >
         Try again
       </button>

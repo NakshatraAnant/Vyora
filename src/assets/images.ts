@@ -16,6 +16,19 @@ import facade from "./img/facade.jpg";
 import boardroom from "./img/boardroom.jpg";
 import materials from "./img/materials.jpg";
 import furniture from "./img/furniture.jpg";
+import travertine from "./img/travertine.jpg";
+import limestone from "./img/limestone.jpg";
+import slate from "./img/slate.jpg";
+import leather from "./img/leather.jpg";
+import boucle from "./img/boucle.jpg";
+import alabaster from "./img/alabaster.jpg";
+import walnut from "./img/walnut.jpg";
+import linen from "./img/linen.jpg";
+import jaali from "./img/jaali.jpg";
+import lineLiving from "./img/line-living.jpg";
+import lineKitchen from "./img/line-kitchen.jpg";
+import lineHeroVilla from "./img/line-hero-villa.jpg";
+import lineWorkplace from "./img/line-workplace.jpg";
 
 /** Central image registry. Swap files here to replace imagery site-wide. */
 export const img = {
@@ -37,6 +50,19 @@ export const img = {
   boardroom,
   materials,
   furniture,
+  travertine,
+  limestone,
+  slate,
+  leather,
+  boucle,
+  alabaster,
+  walnut,
+  linen,
+  jaali,
+  lineLiving,
+  lineKitchen,
+  lineHeroVilla,
+  lineWorkplace,
 } as const;
 
 export type ImgKey = keyof typeof img;

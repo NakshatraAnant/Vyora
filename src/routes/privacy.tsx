@@ -12,11 +12,13 @@ export const Route = createFileRoute("/privacy")({
       description: loaderData?.seoDescription ?? "",
       path: "/privacy",
       matches,
+      noindex: !loaderData?.approved,
     }),
   errorComponent: PageError,
   component: Page,
 });
 
 function Page() {
-  return <LegalPage title="Privacy Policy" body={Route.useLoaderData().body} />;
+  const d = Route.useLoaderData();
+  return <LegalPage title="Privacy Policy" body={d.body} approved={d.approved} />;
 }

@@ -80,6 +80,13 @@ src/components/admin/     admin UI kit, media picker, block editor
   `site_content` as JSON validated against field specs in `src/content/blocks.ts`.
   The same spec renders the generic admin editor. Defaults equal the original
   hand-written copy, so the site looked identical immediately after the switch.
+- **Case studies** — `portfolio_projects.case_study` holds the validated long-form content
+  (`src/lib/case-study.ts`): facts, chapters, phases, plans, before/after pairs, material board.
+  Six templates only change the order and emphasis of the same sections. A budget band is shown
+  only when the client's permission is recorded.
+- **City pages** — `landing_pages`, edited under Admin → City pages.
+- **Versions** — every save of a page, project, article, material or city page adds a row to
+  `content_revisions`; restoring loads the old version into the editor for review.
 - **Images** — referenced as `"<bundledKey>"` (original assets in `src/assets/img`,
   registered in the `media` table without duplicating files) or `"media:<uuid>"`
   (uploads in object storage, served from `/media/<uuid>`).
@@ -109,7 +116,6 @@ src/components/admin/     admin UI kit, media picker, block editor
 | BI dashboards (31)                                          | Clean relational data, timestamps on every record, lead stage history in `lead_activities`                              | Warehouse + Power BI per 22.1                                                                                        |
 | Multi-city (28)                                             | Leads store `city`; content is city-agnostic                                                                            | `city`/`region` dimension on users and leads when Mumbai launches                                                    |
 
-Integration pattern for later modules (blueprint 22.2 "event-based APIs"): add an
-outbox table written in the same transaction as domain changes (e.g.
-`lead.won`) and a worker that pushes to the ERP/CRM. Not built yet because no
-external system exists to receive events.
+Integration pattern for later modules (blueprint 22.2 "event-based APIs"): the `outbox`
+table is written in the same transaction as the domain change and delivered with retries
+(docs/LEADS.md). Lead events already use it; add further event kinds there.

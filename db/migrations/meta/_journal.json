@@ -15,6 +15,13 @@
       "when": 1795813029662,
       "tag": "0001_lead_reference_seq",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798413715708,
+      "tag": "0002_platform_expansion",
+      "breakpoints": true
     }
   ]
 }

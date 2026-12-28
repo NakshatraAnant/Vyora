@@ -13,11 +13,21 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AtelierRouteImport } from './routes/atelier'
+import { Route as BriefRouteImport } from './routes/brief'
+import { Route as CancellationRouteImport } from './routes/cancellation'
+import { Route as ConsultationRouteImport } from './routes/consultation'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DisclosuresRouteImport } from './routes/disclosures'
+import { Route as EstimateRouteImport } from './routes/estimate'
+import { Route as FaqsRouteImport } from './routes/faqs'
 import { Route as HomesRouteImport } from './routes/homes'
-import { Route as MaterialsRouteImport } from './routes/materials'
+import { Route as InspirationRouteImport } from './routes/inspiration'
+import { Route as PartnersRouteImport } from './routes/partners'
+import { Route as PhilosophyRouteImport } from './routes/philosophy'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProcessRouteImport } from './routes/process'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as ServiceScopeRouteImport } from './routes/service-scope'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WhatWeDoRouteImport } from './routes/what-we-do'
@@ -26,6 +36,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
+import { Route as AdminDeliveriesRouteImport } from './routes/admin.deliveries'
 import { Route as AdminMediaRouteImport } from './routes/admin.media'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminSuppliersRouteImport } from './routes/admin.suppliers'
@@ -35,6 +46,10 @@ import { Route as AdminResetRouteImport } from './routes/admin_.reset'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as InsightsIndexRouteImport } from './routes/insights.index'
 import { Route as InsightsSlugRouteImport } from './routes/insights.$slug'
+import { Route as LocationsIndexRouteImport } from './routes/locations.index'
+import { Route as LocationsSlugRouteImport } from './routes/locations.$slug'
+import { Route as MaterialsIndexRouteImport } from './routes/materials.index'
+import { Route as MaterialsSlugRouteImport } from './routes/materials.$slug'
 import { Route as MediaIdRouteImport } from './routes/media.$id'
 import { Route as ProjectsIndexRouteImport } from './routes/projects.index'
 import { Route as ProjectsSlugRouteImport } from './routes/projects.$slug'
@@ -42,6 +57,8 @@ import { Route as AdminArticlesIndexRouteImport } from './routes/admin.articles.
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as AdminContentIndexRouteImport } from './routes/admin.content.index'
 import { Route as AdminContentKeyRouteImport } from './routes/admin.content.$key'
+import { Route as AdminLandingsIndexRouteImport } from './routes/admin.landings.index'
+import { Route as AdminLandingsIdRouteImport } from './routes/admin.landings.$id'
 import { Route as AdminLeadsIndexRouteImport } from './routes/admin.leads.index'
 import { Route as AdminLeadsIdRouteImport } from './routes/admin.leads.$id'
 import { Route as AdminLeadsSettingsRouteImport } from './routes/admin.leads.settings'
@@ -52,6 +69,10 @@ import { Route as AdminProjectsIdRouteImport } from './routes/admin.projects.$id
 import { Route as AdminServicesIndexRouteImport } from './routes/admin.services.index'
 import { Route as AdminServicesIdRouteImport } from './routes/admin.services.$id'
 import { Route as ApiAdminMediaRouteImport } from './routes/api.admin.media'
+import { Route as ApiCronTickRouteImport } from './routes/api.cron.tick'
+import { Route as ApiEnquiryFilesRouteImport } from './routes/api.enquiry.files'
+import { Route as AdminPreviewTypeIdRouteImport } from './routes/admin_.preview.$type.$id'
+import { Route as ApiAdminLeadFilesIdRouteImport } from './routes/api.admin.lead-files.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -73,9 +94,39 @@ const AtelierRoute = AtelierRouteImport.update({
   path: '/atelier',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BriefRoute = BriefRouteImport.update({
+  id: '/brief',
+  path: '/brief',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CancellationRoute = CancellationRouteImport.update({
+  id: '/cancellation',
+  path: '/cancellation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConsultationRoute = ConsultationRouteImport.update({
+  id: '/consultation',
+  path: '/consultation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisclosuresRoute = DisclosuresRouteImport.update({
+  id: '/disclosures',
+  path: '/disclosures',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EstimateRoute = EstimateRouteImport.update({
+  id: '/estimate',
+  path: '/estimate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqsRoute = FaqsRouteImport.update({
+  id: '/faqs',
+  path: '/faqs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HomesRoute = HomesRouteImport.update({
@@ -83,9 +134,19 @@ const HomesRoute = HomesRouteImport.update({
   path: '/homes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MaterialsRoute = MaterialsRouteImport.update({
-  id: '/materials',
-  path: '/materials',
+const InspirationRoute = InspirationRouteImport.update({
+  id: '/inspiration',
+  path: '/inspiration',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartnersRoute = PartnersRouteImport.update({
+  id: '/partners',
+  path: '/partners',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PhilosophyRoute = PhilosophyRouteImport.update({
+  id: '/philosophy',
+  path: '/philosophy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -93,9 +154,19 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProcessRoute = ProcessRouteImport.update({
+  id: '/process',
+  path: '/process',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServiceScopeRoute = ServiceScopeRouteImport.update({
+  id: '/service-scope',
+  path: '/service-scope',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -136,6 +207,11 @@ const AdminAuditRoute = AdminAuditRouteImport.update({
 const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDeliveriesRoute = AdminDeliveriesRouteImport.update({
+  id: '/deliveries',
+  path: '/deliveries',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminMediaRoute = AdminMediaRouteImport.update({
@@ -183,6 +259,26 @@ const InsightsSlugRoute = InsightsSlugRouteImport.update({
   path: '/insights/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LocationsIndexRoute = LocationsIndexRouteImport.update({
+  id: '/locations/',
+  path: '/locations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocationsSlugRoute = LocationsSlugRouteImport.update({
+  id: '/locations/$slug',
+  path: '/locations/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaterialsIndexRoute = MaterialsIndexRouteImport.update({
+  id: '/materials/',
+  path: '/materials/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaterialsSlugRoute = MaterialsSlugRouteImport.update({
+  id: '/materials/$slug',
+  path: '/materials/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MediaIdRoute = MediaIdRouteImport.update({
   id: '/media/$id',
   path: '/media/$id',
@@ -216,6 +312,16 @@ const AdminContentIndexRoute = AdminContentIndexRouteImport.update({
 const AdminContentKeyRoute = AdminContentKeyRouteImport.update({
   id: '/content/$key',
   path: '/content/$key',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLandingsIndexRoute = AdminLandingsIndexRouteImport.update({
+  id: '/landings/',
+  path: '/landings/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLandingsIdRoute = AdminLandingsIdRouteImport.update({
+  id: '/landings/$id',
+  path: '/landings/$id',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLeadsIndexRoute = AdminLeadsIndexRouteImport.update({
@@ -268,17 +374,47 @@ const ApiAdminMediaRoute = ApiAdminMediaRouteImport.update({
   path: '/api/admin/media',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronTickRoute = ApiCronTickRouteImport.update({
+  id: '/api/cron/tick',
+  path: '/api/cron/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEnquiryFilesRoute = ApiEnquiryFilesRouteImport.update({
+  id: '/api/enquiry/files',
+  path: '/api/enquiry/files',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPreviewTypeIdRoute = AdminPreviewTypeIdRouteImport.update({
+  id: '/admin_/preview/$type/$id',
+  path: '/admin/preview/$type/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminLeadFilesIdRoute = ApiAdminLeadFilesIdRouteImport.update({
+  id: '/api/admin/lead-files/$id',
+  path: '/api/admin/lead-files/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/atelier': typeof AtelierRoute
+  '/brief': typeof BriefRoute
+  '/cancellation': typeof CancellationRoute
+  '/consultation': typeof ConsultationRoute
   '/contact': typeof ContactRoute
+  '/disclosures': typeof DisclosuresRoute
+  '/estimate': typeof EstimateRoute
+  '/faqs': typeof FaqsRoute
   '/homes': typeof HomesRoute
-  '/materials': typeof MaterialsRoute
+  '/inspiration': typeof InspirationRoute
+  '/partners': typeof PartnersRoute
+  '/philosophy': typeof PhilosophyRoute
   '/privacy': typeof PrivacyRoute
+  '/process': typeof ProcessRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/service-scope': typeof ServiceScopeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/what-we-do': typeof WhatWeDoRoute
@@ -286,6 +422,7 @@ export interface FileRoutesByFullPath {
   '/admin/account': typeof AdminAccountRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/deliveries': typeof AdminDeliveriesRoute
   '/admin/media': typeof AdminMediaRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/suppliers': typeof AdminSuppliersRoute
@@ -294,35 +431,55 @@ export interface FileRoutesByFullPath {
   '/admin/reset': typeof AdminResetRoute
   '/api/health': typeof ApiHealthRoute
   '/insights/$slug': typeof InsightsSlugRoute
+  '/locations/$slug': typeof LocationsSlugRoute
+  '/materials/$slug': typeof MaterialsSlugRoute
   '/media/$id': typeof MediaIdRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/insights/': typeof InsightsIndexRoute
+  '/locations/': typeof LocationsIndexRoute
+  '/materials/': typeof MaterialsIndexRoute
   '/projects/': typeof ProjectsIndexRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/content/$key': typeof AdminContentKeyRoute
+  '/admin/landings/$id': typeof AdminLandingsIdRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/admin/leads/settings': typeof AdminLeadsSettingsRoute
   '/admin/materials/$id': typeof AdminMaterialsIdRoute
   '/admin/projects/$id': typeof AdminProjectsIdRoute
   '/admin/services/$id': typeof AdminServicesIdRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/enquiry/files': typeof ApiEnquiryFilesRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/admin/content/': typeof AdminContentIndexRoute
+  '/admin/landings/': typeof AdminLandingsIndexRoute
   '/admin/leads/': typeof AdminLeadsIndexRoute
   '/admin/materials/': typeof AdminMaterialsIndexRoute
   '/admin/projects/': typeof AdminProjectsIndexRoute
   '/admin/services/': typeof AdminServicesIndexRoute
+  '/admin/preview/$type/$id': typeof AdminPreviewTypeIdRoute
+  '/api/admin/lead-files/$id': typeof ApiAdminLeadFilesIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/atelier': typeof AtelierRoute
+  '/brief': typeof BriefRoute
+  '/cancellation': typeof CancellationRoute
+  '/consultation': typeof ConsultationRoute
   '/contact': typeof ContactRoute
+  '/disclosures': typeof DisclosuresRoute
+  '/estimate': typeof EstimateRoute
+  '/faqs': typeof FaqsRoute
   '/homes': typeof HomesRoute
-  '/materials': typeof MaterialsRoute
+  '/inspiration': typeof InspirationRoute
+  '/partners': typeof PartnersRoute
+  '/philosophy': typeof PhilosophyRoute
   '/privacy': typeof PrivacyRoute
+  '/process': typeof ProcessRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/service-scope': typeof ServiceScopeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/what-we-do': typeof WhatWeDoRoute
@@ -330,6 +487,7 @@ export interface FileRoutesByTo {
   '/admin/account': typeof AdminAccountRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/deliveries': typeof AdminDeliveriesRoute
   '/admin/media': typeof AdminMediaRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/suppliers': typeof AdminSuppliersRoute
@@ -338,25 +496,35 @@ export interface FileRoutesByTo {
   '/admin/reset': typeof AdminResetRoute
   '/api/health': typeof ApiHealthRoute
   '/insights/$slug': typeof InsightsSlugRoute
+  '/locations/$slug': typeof LocationsSlugRoute
+  '/materials/$slug': typeof MaterialsSlugRoute
   '/media/$id': typeof MediaIdRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/admin': typeof AdminIndexRoute
   '/insights': typeof InsightsIndexRoute
+  '/locations': typeof LocationsIndexRoute
+  '/materials': typeof MaterialsIndexRoute
   '/projects': typeof ProjectsIndexRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/content/$key': typeof AdminContentKeyRoute
+  '/admin/landings/$id': typeof AdminLandingsIdRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/admin/leads/settings': typeof AdminLeadsSettingsRoute
   '/admin/materials/$id': typeof AdminMaterialsIdRoute
   '/admin/projects/$id': typeof AdminProjectsIdRoute
   '/admin/services/$id': typeof AdminServicesIdRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/enquiry/files': typeof ApiEnquiryFilesRoute
   '/admin/articles': typeof AdminArticlesIndexRoute
   '/admin/content': typeof AdminContentIndexRoute
+  '/admin/landings': typeof AdminLandingsIndexRoute
   '/admin/leads': typeof AdminLeadsIndexRoute
   '/admin/materials': typeof AdminMaterialsIndexRoute
   '/admin/projects': typeof AdminProjectsIndexRoute
   '/admin/services': typeof AdminServicesIndexRoute
+  '/admin/preview/$type/$id': typeof AdminPreviewTypeIdRoute
+  '/api/admin/lead-files/$id': typeof ApiAdminLeadFilesIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -364,11 +532,21 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/atelier': typeof AtelierRoute
+  '/brief': typeof BriefRoute
+  '/cancellation': typeof CancellationRoute
+  '/consultation': typeof ConsultationRoute
   '/contact': typeof ContactRoute
+  '/disclosures': typeof DisclosuresRoute
+  '/estimate': typeof EstimateRoute
+  '/faqs': typeof FaqsRoute
   '/homes': typeof HomesRoute
-  '/materials': typeof MaterialsRoute
+  '/inspiration': typeof InspirationRoute
+  '/partners': typeof PartnersRoute
+  '/philosophy': typeof PhilosophyRoute
   '/privacy': typeof PrivacyRoute
+  '/process': typeof ProcessRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/service-scope': typeof ServiceScopeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/what-we-do': typeof WhatWeDoRoute
@@ -376,6 +554,7 @@ export interface FileRoutesById {
   '/admin/account': typeof AdminAccountRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/deliveries': typeof AdminDeliveriesRoute
   '/admin/media': typeof AdminMediaRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/suppliers': typeof AdminSuppliersRoute
@@ -384,25 +563,35 @@ export interface FileRoutesById {
   '/admin_/reset': typeof AdminResetRoute
   '/api/health': typeof ApiHealthRoute
   '/insights/$slug': typeof InsightsSlugRoute
+  '/locations/$slug': typeof LocationsSlugRoute
+  '/materials/$slug': typeof MaterialsSlugRoute
   '/media/$id': typeof MediaIdRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/insights/': typeof InsightsIndexRoute
+  '/locations/': typeof LocationsIndexRoute
+  '/materials/': typeof MaterialsIndexRoute
   '/projects/': typeof ProjectsIndexRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/content/$key': typeof AdminContentKeyRoute
+  '/admin/landings/$id': typeof AdminLandingsIdRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/admin/leads/settings': typeof AdminLeadsSettingsRoute
   '/admin/materials/$id': typeof AdminMaterialsIdRoute
   '/admin/projects/$id': typeof AdminProjectsIdRoute
   '/admin/services/$id': typeof AdminServicesIdRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/enquiry/files': typeof ApiEnquiryFilesRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/admin/content/': typeof AdminContentIndexRoute
+  '/admin/landings/': typeof AdminLandingsIndexRoute
   '/admin/leads/': typeof AdminLeadsIndexRoute
   '/admin/materials/': typeof AdminMaterialsIndexRoute
   '/admin/projects/': typeof AdminProjectsIndexRoute
   '/admin/services/': typeof AdminServicesIndexRoute
+  '/admin_/preview/$type/$id': typeof AdminPreviewTypeIdRoute
+  '/api/admin/lead-files/$id': typeof ApiAdminLeadFilesIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -411,11 +600,21 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/atelier'
+    | '/brief'
+    | '/cancellation'
+    | '/consultation'
     | '/contact'
+    | '/disclosures'
+    | '/estimate'
+    | '/faqs'
     | '/homes'
-    | '/materials'
+    | '/inspiration'
+    | '/partners'
+    | '/philosophy'
     | '/privacy'
+    | '/process'
     | '/robots.txt'
+    | '/service-scope'
     | '/sitemap.xml'
     | '/terms'
     | '/what-we-do'
@@ -423,6 +622,7 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/audit'
     | '/admin/categories'
+    | '/admin/deliveries'
     | '/admin/media'
     | '/admin/roles'
     | '/admin/suppliers'
@@ -431,35 +631,55 @@ export interface FileRouteTypes {
     | '/admin/reset'
     | '/api/health'
     | '/insights/$slug'
+    | '/locations/$slug'
+    | '/materials/$slug'
     | '/media/$id'
     | '/projects/$slug'
     | '/admin/'
     | '/insights/'
+    | '/locations/'
+    | '/materials/'
     | '/projects/'
     | '/admin/articles/$id'
     | '/admin/content/$key'
+    | '/admin/landings/$id'
     | '/admin/leads/$id'
     | '/admin/leads/settings'
     | '/admin/materials/$id'
     | '/admin/projects/$id'
     | '/admin/services/$id'
     | '/api/admin/media'
+    | '/api/cron/tick'
+    | '/api/enquiry/files'
     | '/admin/articles/'
     | '/admin/content/'
+    | '/admin/landings/'
     | '/admin/leads/'
     | '/admin/materials/'
     | '/admin/projects/'
     | '/admin/services/'
+    | '/admin/preview/$type/$id'
+    | '/api/admin/lead-files/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
     | '/atelier'
+    | '/brief'
+    | '/cancellation'
+    | '/consultation'
     | '/contact'
+    | '/disclosures'
+    | '/estimate'
+    | '/faqs'
     | '/homes'
-    | '/materials'
+    | '/inspiration'
+    | '/partners'
+    | '/philosophy'
     | '/privacy'
+    | '/process'
     | '/robots.txt'
+    | '/service-scope'
     | '/sitemap.xml'
     | '/terms'
     | '/what-we-do'
@@ -467,6 +687,7 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/audit'
     | '/admin/categories'
+    | '/admin/deliveries'
     | '/admin/media'
     | '/admin/roles'
     | '/admin/suppliers'
@@ -475,36 +696,56 @@ export interface FileRouteTypes {
     | '/admin/reset'
     | '/api/health'
     | '/insights/$slug'
+    | '/locations/$slug'
+    | '/materials/$slug'
     | '/media/$id'
     | '/projects/$slug'
     | '/admin'
     | '/insights'
+    | '/locations'
+    | '/materials'
     | '/projects'
     | '/admin/articles/$id'
     | '/admin/content/$key'
+    | '/admin/landings/$id'
     | '/admin/leads/$id'
     | '/admin/leads/settings'
     | '/admin/materials/$id'
     | '/admin/projects/$id'
     | '/admin/services/$id'
     | '/api/admin/media'
+    | '/api/cron/tick'
+    | '/api/enquiry/files'
     | '/admin/articles'
     | '/admin/content'
+    | '/admin/landings'
     | '/admin/leads'
     | '/admin/materials'
     | '/admin/projects'
     | '/admin/services'
+    | '/admin/preview/$type/$id'
+    | '/api/admin/lead-files/$id'
   id:
     | '__root__'
     | '/'
     | '/about'
     | '/admin'
     | '/atelier'
+    | '/brief'
+    | '/cancellation'
+    | '/consultation'
     | '/contact'
+    | '/disclosures'
+    | '/estimate'
+    | '/faqs'
     | '/homes'
-    | '/materials'
+    | '/inspiration'
+    | '/partners'
+    | '/philosophy'
     | '/privacy'
+    | '/process'
     | '/robots.txt'
+    | '/service-scope'
     | '/sitemap.xml'
     | '/terms'
     | '/what-we-do'
@@ -512,6 +753,7 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/audit'
     | '/admin/categories'
+    | '/admin/deliveries'
     | '/admin/media'
     | '/admin/roles'
     | '/admin/suppliers'
@@ -520,25 +762,35 @@ export interface FileRouteTypes {
     | '/admin_/reset'
     | '/api/health'
     | '/insights/$slug'
+    | '/locations/$slug'
+    | '/materials/$slug'
     | '/media/$id'
     | '/projects/$slug'
     | '/admin/'
     | '/insights/'
+    | '/locations/'
+    | '/materials/'
     | '/projects/'
     | '/admin/articles/$id'
     | '/admin/content/$key'
+    | '/admin/landings/$id'
     | '/admin/leads/$id'
     | '/admin/leads/settings'
     | '/admin/materials/$id'
     | '/admin/projects/$id'
     | '/admin/services/$id'
     | '/api/admin/media'
+    | '/api/cron/tick'
+    | '/api/enquiry/files'
     | '/admin/articles/'
     | '/admin/content/'
+    | '/admin/landings/'
     | '/admin/leads/'
     | '/admin/materials/'
     | '/admin/projects/'
     | '/admin/services/'
+    | '/admin_/preview/$type/$id'
+    | '/api/admin/lead-files/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -546,11 +798,21 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   AtelierRoute: typeof AtelierRoute
+  BriefRoute: typeof BriefRoute
+  CancellationRoute: typeof CancellationRoute
+  ConsultationRoute: typeof ConsultationRoute
   ContactRoute: typeof ContactRoute
+  DisclosuresRoute: typeof DisclosuresRoute
+  EstimateRoute: typeof EstimateRoute
+  FaqsRoute: typeof FaqsRoute
   HomesRoute: typeof HomesRoute
-  MaterialsRoute: typeof MaterialsRoute
+  InspirationRoute: typeof InspirationRoute
+  PartnersRoute: typeof PartnersRoute
+  PhilosophyRoute: typeof PhilosophyRoute
   PrivacyRoute: typeof PrivacyRoute
+  ProcessRoute: typeof ProcessRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  ServiceScopeRoute: typeof ServiceScopeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   WhatWeDoRoute: typeof WhatWeDoRoute
@@ -559,11 +821,19 @@ export interface RootRouteChildren {
   AdminResetRoute: typeof AdminResetRoute
   ApiHealthRoute: typeof ApiHealthRoute
   InsightsSlugRoute: typeof InsightsSlugRoute
+  LocationsSlugRoute: typeof LocationsSlugRoute
+  MaterialsSlugRoute: typeof MaterialsSlugRoute
   MediaIdRoute: typeof MediaIdRoute
   ProjectsSlugRoute: typeof ProjectsSlugRoute
   InsightsIndexRoute: typeof InsightsIndexRoute
+  LocationsIndexRoute: typeof LocationsIndexRoute
+  MaterialsIndexRoute: typeof MaterialsIndexRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
   ApiAdminMediaRoute: typeof ApiAdminMediaRoute
+  ApiCronTickRoute: typeof ApiCronTickRoute
+  ApiEnquiryFilesRoute: typeof ApiEnquiryFilesRoute
+  AdminPreviewTypeIdRoute: typeof AdminPreviewTypeIdRoute
+  ApiAdminLeadFilesIdRoute: typeof ApiAdminLeadFilesIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -596,11 +866,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AtelierRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brief': {
+      id: '/brief'
+      path: '/brief'
+      fullPath: '/brief'
+      preLoaderRoute: typeof BriefRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cancellation': {
+      id: '/cancellation'
+      path: '/cancellation'
+      fullPath: '/cancellation'
+      preLoaderRoute: typeof CancellationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/consultation': {
+      id: '/consultation'
+      path: '/consultation'
+      fullPath: '/consultation'
+      preLoaderRoute: typeof ConsultationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disclosures': {
+      id: '/disclosures'
+      path: '/disclosures'
+      fullPath: '/disclosures'
+      preLoaderRoute: typeof DisclosuresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/estimate': {
+      id: '/estimate'
+      path: '/estimate'
+      fullPath: '/estimate'
+      preLoaderRoute: typeof EstimateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faqs': {
+      id: '/faqs'
+      path: '/faqs'
+      fullPath: '/faqs'
+      preLoaderRoute: typeof FaqsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/homes': {
@@ -610,11 +922,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HomesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/materials': {
-      id: '/materials'
-      path: '/materials'
-      fullPath: '/materials'
-      preLoaderRoute: typeof MaterialsRouteImport
+    '/inspiration': {
+      id: '/inspiration'
+      path: '/inspiration'
+      fullPath: '/inspiration'
+      preLoaderRoute: typeof InspirationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/partners': {
+      id: '/partners'
+      path: '/partners'
+      fullPath: '/partners'
+      preLoaderRoute: typeof PartnersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/philosophy': {
+      id: '/philosophy'
+      path: '/philosophy'
+      fullPath: '/philosophy'
+      preLoaderRoute: typeof PhilosophyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -624,11 +950,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/process': {
+      id: '/process'
+      path: '/process'
+      fullPath: '/process'
+      preLoaderRoute: typeof ProcessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/robots.txt': {
       id: '/robots.txt'
       path: '/robots.txt'
       fullPath: '/robots.txt'
       preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/service-scope': {
+      id: '/service-scope'
+      path: '/service-scope'
+      fullPath: '/service-scope'
+      preLoaderRoute: typeof ServiceScopeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -685,6 +1025,13 @@ declare module '@tanstack/react-router' {
       path: '/categories'
       fullPath: '/admin/categories'
       preLoaderRoute: typeof AdminCategoriesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/deliveries': {
+      id: '/admin/deliveries'
+      path: '/deliveries'
+      fullPath: '/admin/deliveries'
+      preLoaderRoute: typeof AdminDeliveriesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/media': {
@@ -750,6 +1097,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InsightsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/locations/': {
+      id: '/locations/'
+      path: '/locations'
+      fullPath: '/locations/'
+      preLoaderRoute: typeof LocationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/locations/$slug': {
+      id: '/locations/$slug'
+      path: '/locations/$slug'
+      fullPath: '/locations/$slug'
+      preLoaderRoute: typeof LocationsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/materials/': {
+      id: '/materials/'
+      path: '/materials'
+      fullPath: '/materials/'
+      preLoaderRoute: typeof MaterialsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/materials/$slug': {
+      id: '/materials/$slug'
+      path: '/materials/$slug'
+      fullPath: '/materials/$slug'
+      preLoaderRoute: typeof MaterialsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/media/$id': {
       id: '/media/$id'
       path: '/media/$id'
@@ -797,6 +1172,20 @@ declare module '@tanstack/react-router' {
       path: '/content/$key'
       fullPath: '/admin/content/$key'
       preLoaderRoute: typeof AdminContentKeyRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/landings/': {
+      id: '/admin/landings/'
+      path: '/landings'
+      fullPath: '/admin/landings/'
+      preLoaderRoute: typeof AdminLandingsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/landings/$id': {
+      id: '/admin/landings/$id'
+      path: '/landings/$id'
+      fullPath: '/admin/landings/$id'
+      preLoaderRoute: typeof AdminLandingsIdRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/leads/': {
@@ -869,6 +1258,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/tick': {
+      id: '/api/cron/tick'
+      path: '/api/cron/tick'
+      fullPath: '/api/cron/tick'
+      preLoaderRoute: typeof ApiCronTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/enquiry/files': {
+      id: '/api/enquiry/files'
+      path: '/api/enquiry/files'
+      fullPath: '/api/enquiry/files'
+      preLoaderRoute: typeof ApiEnquiryFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/preview/$type/$id': {
+      id: '/admin_/preview/$type/$id'
+      path: '/admin/preview/$type/$id'
+      fullPath: '/admin/preview/$type/$id'
+      preLoaderRoute: typeof AdminPreviewTypeIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/lead-files/$id': {
+      id: '/api/admin/lead-files/$id'
+      path: '/api/admin/lead-files/$id'
+      fullPath: '/api/admin/lead-files/$id'
+      preLoaderRoute: typeof ApiAdminLeadFilesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -876,6 +1293,7 @@ interface AdminRouteChildren {
   AdminAccountRoute: typeof AdminAccountRoute
   AdminAuditRoute: typeof AdminAuditRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
+  AdminDeliveriesRoute: typeof AdminDeliveriesRoute
   AdminMediaRoute: typeof AdminMediaRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSuppliersRoute: typeof AdminSuppliersRoute
@@ -883,6 +1301,7 @@ interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminArticlesIdRoute: typeof AdminArticlesIdRoute
   AdminContentKeyRoute: typeof AdminContentKeyRoute
+  AdminLandingsIdRoute: typeof AdminLandingsIdRoute
   AdminLeadsIdRoute: typeof AdminLeadsIdRoute
   AdminLeadsSettingsRoute: typeof AdminLeadsSettingsRoute
   AdminMaterialsIdRoute: typeof AdminMaterialsIdRoute
@@ -890,6 +1309,7 @@ interface AdminRouteChildren {
   AdminServicesIdRoute: typeof AdminServicesIdRoute
   AdminArticlesIndexRoute: typeof AdminArticlesIndexRoute
   AdminContentIndexRoute: typeof AdminContentIndexRoute
+  AdminLandingsIndexRoute: typeof AdminLandingsIndexRoute
   AdminLeadsIndexRoute: typeof AdminLeadsIndexRoute
   AdminMaterialsIndexRoute: typeof AdminMaterialsIndexRoute
   AdminProjectsIndexRoute: typeof AdminProjectsIndexRoute
@@ -900,6 +1320,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAccountRoute: AdminAccountRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
+  AdminDeliveriesRoute: AdminDeliveriesRoute,
   AdminMediaRoute: AdminMediaRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminSuppliersRoute: AdminSuppliersRoute,
@@ -907,6 +1328,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminArticlesIdRoute: AdminArticlesIdRoute,
   AdminContentKeyRoute: AdminContentKeyRoute,
+  AdminLandingsIdRoute: AdminLandingsIdRoute,
   AdminLeadsIdRoute: AdminLeadsIdRoute,
   AdminLeadsSettingsRoute: AdminLeadsSettingsRoute,
   AdminMaterialsIdRoute: AdminMaterialsIdRoute,
@@ -914,6 +1336,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminServicesIdRoute: AdminServicesIdRoute,
   AdminArticlesIndexRoute: AdminArticlesIndexRoute,
   AdminContentIndexRoute: AdminContentIndexRoute,
+  AdminLandingsIndexRoute: AdminLandingsIndexRoute,
   AdminLeadsIndexRoute: AdminLeadsIndexRoute,
   AdminMaterialsIndexRoute: AdminMaterialsIndexRoute,
   AdminProjectsIndexRoute: AdminProjectsIndexRoute,
@@ -927,11 +1350,21 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   AtelierRoute: AtelierRoute,
+  BriefRoute: BriefRoute,
+  CancellationRoute: CancellationRoute,
+  ConsultationRoute: ConsultationRoute,
   ContactRoute: ContactRoute,
+  DisclosuresRoute: DisclosuresRoute,
+  EstimateRoute: EstimateRoute,
+  FaqsRoute: FaqsRoute,
   HomesRoute: HomesRoute,
-  MaterialsRoute: MaterialsRoute,
+  InspirationRoute: InspirationRoute,
+  PartnersRoute: PartnersRoute,
+  PhilosophyRoute: PhilosophyRoute,
   PrivacyRoute: PrivacyRoute,
+  ProcessRoute: ProcessRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  ServiceScopeRoute: ServiceScopeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   WhatWeDoRoute: WhatWeDoRoute,
@@ -940,11 +1373,19 @@ const rootRouteChildren: RootRouteChildren = {
   AdminResetRoute: AdminResetRoute,
   ApiHealthRoute: ApiHealthRoute,
   InsightsSlugRoute: InsightsSlugRoute,
+  LocationsSlugRoute: LocationsSlugRoute,
+  MaterialsSlugRoute: MaterialsSlugRoute,
   MediaIdRoute: MediaIdRoute,
   ProjectsSlugRoute: ProjectsSlugRoute,
   InsightsIndexRoute: InsightsIndexRoute,
+  LocationsIndexRoute: LocationsIndexRoute,
+  MaterialsIndexRoute: MaterialsIndexRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
   ApiAdminMediaRoute: ApiAdminMediaRoute,
+  ApiCronTickRoute: ApiCronTickRoute,
+  ApiEnquiryFilesRoute: ApiEnquiryFilesRoute,
+  AdminPreviewTypeIdRoute: AdminPreviewTypeIdRoute,
+  ApiAdminLeadFilesIdRoute: ApiAdminLeadFilesIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

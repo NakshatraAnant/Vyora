@@ -10,7 +10,10 @@
  *   portfolio — portfolio_projects, portfolio_project_media, taxonomy_terms
  *   materials — materials, material_projects, suppliers
  *   insights  — authors, articles, article_related
- *   leads     — lead_statuses, leads, lead_notes, lead_activities
+ *   leads     — lead_statuses, leads, lead_notes, lead_activities, lead_files, consultations
+ *   messaging — outbox (email/webhook delivery), staff_notifications
+ *   landing   — landing_pages (city and campaign pages)
+ *   history   — content_revisions
  *
  * "portfolio_projects" are public showcase records. Delivery projects (budgets,
  * BOQ, schedules) are a separate future module and must not reuse this table.
@@ -33,6 +36,9 @@ import {
   uuid,
   check,
 } from "drizzle-orm/pg-core";
+
+import { EMPTY_CASE_STUDY, type CaseStudy } from "../../lib/case-study";
+import type { LeadBrief } from "../../lib/brief";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const createdAt = () => ts("created_at").notNull().defaultNow();
@@ -81,6 +87,13 @@ export const users = pgTable(
     lockedUntil: ts("locked_until"),
     lastLoginAt: ts("last_login_at"),
     passwordChangedAt: ts("password_changed_at"),
+    /** TOTP secret, AES-256-GCM encrypted with a key derived from APP_SECRET. */
+    mfaSecret: text("mfa_secret"),
+    mfaEnabledAt: ts("mfa_enabled_at"),
+    /** Last accepted 30-second counter: a code can never be replayed. */
+    mfaLastCounter: integer("mfa_last_counter").notNull().default(0),
+    /** SHA-256 hashes of unused single-use recovery codes. */
+    mfaRecoveryHashes: jsonb("mfa_recovery_hashes").$type<string[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -270,6 +283,15 @@ export const services = pgTable(
 
 // ────────────────────────────── portfolio ────────────────────────────
 
+export const PROJECT_TEMPLATES = [
+  "residential",
+  "villa",
+  "apartment",
+  "workplace",
+  "commercial",
+  "bespoke",
+] as const;
+
 export const portfolioProjects = pgTable(
   "portfolio_projects",
   {
@@ -294,6 +316,10 @@ export const portfolioProjects = pgTable(
       .notNull()
       .default("concept"),
     coverId: uuid("cover_id").references(() => media.id, { onDelete: "set null" }),
+    /** Case-study layout used on the public page. */
+    template: text("template", { enum: PROJECT_TEMPLATES }).notNull().default("residential"),
+    /** Structured case study (scope, phases, before/after, plans…). Validated by caseStudySchema. */
+    caseStudy: jsonb("case_study").$type<CaseStudy>().notNull().default(EMPTY_CASE_STUDY),
     isFeatured: boolean("is_featured").notNull().default(false),
     ...publicationColumns(),
     ...seoColumns(),
@@ -472,6 +498,16 @@ export const LEAD_SOURCES = [
   "other",
 ] as const;
 
+/** What the visitor asked for. Every kind lands in the same pipeline. */
+export const LEAD_KINDS = [
+  "enquiry",
+  "consultation",
+  "brief",
+  "estimate",
+  "proposal",
+  "partner",
+] as const;
+
 /** Backs the human-friendly lead reference (VY-YYYY-NNNNN). */
 export const leadReferenceSeq = pgSequence("lead_reference_seq", { startWith: 1 });
 
@@ -496,6 +532,21 @@ export const leads = pgTable(
     source: text("source", { enum: LEAD_SOURCES }).notNull().default("website"),
     /** Page path / campaign tag the enquiry came from. */
     sourceDetail: text("source_detail").notNull().default(""),
+    kind: text("kind", { enum: LEAD_KINDS }).notNull().default("enquiry"),
+    /** Client-generated id: a double-click or retry returns the first lead instead of creating another. */
+    submissionId: text("submission_id").unique(),
+    contactPreference: text("contact_preference").notNull().default(""),
+    /** Structured answers from the design brief, estimator or partner form. */
+    brief: jsonb("brief").$type<LeadBrief | null>(),
+    /** Tripped the spam controls. Kept and shown separately, never silently discarded. */
+    isSpam: boolean("is_spam").notNull().default(false),
+    /** 0–100 completeness/intent signal computed from the answers (src/lib/qualification.ts). */
+    qualification: integer("qualification").notNull().default(0),
+    /** First time any team member opened the lead. Null = unread. */
+    readAt: ts("read_at"),
+    lastContactedAt: ts("last_contacted_at"),
+    /** Respond-by time from the response-time setting in force when the lead arrived. */
+    slaDueAt: ts("sla_due_at"),
     statusId: uuid("status_id")
       .notNull()
       .references(() => leadStatuses.id, { onDelete: "restrict" }),
@@ -527,6 +578,7 @@ export const leads = pgTable(
     index("leads_phone_idx").on(t.phoneNormalized),
     index("leads_submitted_idx").on(t.submittedAt),
     index("leads_follow_up_idx").on(t.nextFollowUpAt),
+    index("leads_unread_idx").on(t.readAt),
   ],
 );
 
@@ -558,4 +610,157 @@ export const leadActivities = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("lead_activities_lead_idx").on(t.leadId, t.createdAt)],
+);
+
+/** Inspiration images and plans a visitor attached. Private: served only to staff who can see the lead. */
+export const leadFiles = pgTable(
+  "lead_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    leadId: uuid("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "cascade" }),
+    storageKey: text("storage_key").notNull().unique(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("lead_files_lead_idx").on(t.leadId)],
+);
+
+export const CONSULTATION_STATUSES = ["requested", "confirmed", "completed", "cancelled"] as const;
+export const MEETING_MODES = ["studio", "site", "video", "phone"] as const;
+
+export const consultations = pgTable(
+  "consultations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    leadId: uuid("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "cascade" }),
+    status: text("status", { enum: CONSULTATION_STATUSES }).notNull().default("requested"),
+    mode: text("mode", { enum: MEETING_MODES }).notNull(),
+    /** Up to three preferred calendar days (YYYY-MM-DD) in order of preference. */
+    preferredDates: jsonb("preferred_dates").$type<string[]>().notNull().default([]),
+    timeWindow: text("time_window").notNull().default(""),
+    location: text("location").notNull().default(""),
+    confirmedAt: ts("confirmed_at"),
+    /** Set when a time is agreed. */
+    scheduledFor: ts("scheduled_for"),
+    /** Id returned by a calendar provider when one is connected. */
+    externalEventId: text("external_event_id"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("consultations_lead_idx").on(t.leadId),
+    index("consultations_when_idx").on(t.scheduledFor),
+  ],
+);
+
+// ────────────────────────────── messaging ────────────────────────────
+
+export const OUTBOX_STATUSES = ["pending", "sending", "sent", "dead", "skipped"] as const;
+
+/**
+ * Transactional outbox. Rows are written in the same transaction as the lead, so a stored
+ * enquiry always has its notifications queued. Delivery is retried with backoff; after the last
+ * attempt the row becomes "dead" (the dead-letter queue shown in the admin), never deleted.
+ */
+export const outbox = pgTable(
+  "outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+    channel: text("channel", { enum: ["email", "webhook"] }).notNull(),
+    kind: text("kind").notNull(),
+    /** One message per lead, purpose and recipient — inserting twice is a no-op. */
+    dedupeKey: text("dedupe_key").notNull().unique(),
+    recipient: text("recipient").notNull(),
+    subject: text("subject").notNull().default(""),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    status: text("status", { enum: OUTBOX_STATUSES }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: ts("next_attempt_at").notNull().defaultNow(),
+    /** A worker that crashes mid-send releases the row when this passes. */
+    lockedUntil: ts("locked_until"),
+    lastError: text("last_error").notNull().default(""),
+    providerId: text("provider_id"),
+    sentAt: ts("sent_at"),
+    /** Messages that lose their meaning with age (acknowledgements) are skipped after this. */
+    expiresAt: ts("expires_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("outbox_due_idx").on(t.status, t.nextAttemptAt),
+    index("outbox_lead_idx").on(t.leadId),
+  ],
+);
+
+/** In-app notifications (the bell in the admin). */
+export const staffNotifications = pgTable(
+  "staff_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    dedupeKey: text("dedupe_key").notNull(),
+    readAt: ts("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("staff_notifications_dedupe_idx").on(t.userId, t.dedupeKey),
+    index("staff_notifications_user_idx").on(t.userId, t.readAt),
+  ],
+);
+
+// ─────────────────────────────── landing ─────────────────────────────
+
+export type LandingSection = { title: string; body: string };
+export type LandingFaq = { question: string; answer: string };
+
+/** City and campaign pages at /locations/<slug>. */
+export const landingPages = pgTable(
+  "landing_pages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    titleAccent: text("title_accent").notNull().default(""),
+    city: text("city").notNull().default(""),
+    verticalId: uuid("vertical_id").references(() => verticals.id, { onDelete: "set null" }),
+    intro: text("intro").notNull().default(""),
+    imageId: uuid("image_id").references(() => media.id, { onDelete: "set null" }),
+    sections: jsonb("sections").$type<LandingSection[]>().notNull().default([]),
+    faqs: jsonb("faqs").$type<LandingFaq[]>().notNull().default([]),
+    ...publicationColumns(),
+    ...seoColumns(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [index("landing_pub_idx").on(t.publicationStatus, t.sortOrder)],
+);
+
+// ─────────────────────────────── history ─────────────────────────────
+
+/** Snapshot of a record as it was before each save, so an editor can look back and restore. */
+export const contentRevisions = pgTable(
+  "content_revisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+    savedById: uuid("saved_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("content_revisions_entity_idx").on(t.entityType, t.entityId, t.createdAt)],
 );

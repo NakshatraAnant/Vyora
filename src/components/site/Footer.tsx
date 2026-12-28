@@ -1,10 +1,34 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
+import { isReal, whatsappUrl } from "@/lib/contact";
 import { asTo, useSiteShell } from "./shell";
 import { Logo } from "./Header";
 
+const STUDIO = [
+  { to: "/about", label: "About" },
+  { to: "/philosophy", label: "Philosophy" },
+  { to: "/process", label: "Process" },
+  { to: "/insights", label: "Journal" },
+  { to: "/faqs", label: "Questions" },
+  { to: "/partners", label: "Partners" },
+] as const;
+const BEGIN = [
+  { to: "/contact", label: "Start a project" },
+  { to: "/consultation", label: "Consultation" },
+  { to: "/brief", label: "Design brief" },
+  { to: "/estimate", label: "Budget" },
+  { to: "/inspiration", label: "Inspiration" },
+  { to: "/locations", label: "Where we work" },
+] as const;
+const LEGAL = [
+  { to: "/privacy", label: "Privacy" },
+  { to: "/terms", label: "Terms" },
+  { to: "/service-scope", label: "Service scope" },
+  { to: "/cancellation", label: "Cancellation" },
+  { to: "/disclosures", label: "Disclosures" },
+] as const;
+
 export function Footer() {
   const shell = useSiteShell();
-  const nav = shell["site.navigation"].items;
   const contact = shell["site.contact"];
   const general = shell["site.general"];
   const social = contact.social.filter(
@@ -20,36 +44,53 @@ export function Footer() {
             {general.tagline}
           </p>
         </div>
-        <FooterCol title="Explore" links={nav.map((n) => ({ to: asTo(n.to), label: n.label }))} />
         <FooterCol
-          title="Verticals"
+          title="Practice"
           links={[
-            { to: "/homes", label: "VYORA Homes" },
-            { to: "/atelier", label: "VYORA Atelier" },
-            { to: "/workplace", label: "VYORA Workplace" },
+            ...shell.footer.verticals.map((v) => ({ to: asTo(v.to), label: v.label })),
+            { to: "/what-we-do", label: "Services" },
+            { to: "/projects", label: "Projects" },
+            { to: "/materials", label: "Materials" },
           ]}
         />
-        <FooterCol
-          title="Services"
-          links={[
-            { to: "/what-we-do", label: "Residential Design & Build" },
-            { to: "/what-we-do", label: "Interior Execution" },
-            { to: "/what-we-do", label: "Workplace Fit-out" },
-            { to: "/what-we-do", label: "Renovation" },
-          ]}
-        />
+        <FooterCol title="Studio" links={STUDIO} />
+        <FooterCol title="Begin" links={BEGIN} />
         <div className="md:col-span-2">
           <h3 className="eyebrow text-warm-grey">Contact</h3>
           <ul className="mt-5 space-y-2 text-sm">
-            <li>{contact.email}</li>
-            <li>{contact.phone}</li>
+            {isReal(contact.email) && (
+              <li>
+                <a href={`mailto:${contact.email}`} className="link-underline pb-0.5">
+                  {contact.email}
+                </a>
+              </li>
+            )}
+            {isReal(contact.phone) && (
+              <li>
+                <a
+                  href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`}
+                  className="link-underline pb-0.5"
+                >
+                  {contact.phone}
+                </a>
+              </li>
+            )}
+            {whatsappUrl(contact.whatsapp) && (
+              <li>
+                <a
+                  href={whatsappUrl(contact.whatsapp)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-underline pb-0.5"
+                >
+                  WhatsApp
+                </a>
+              </li>
+            )}
             <li className="pt-2 text-warm-grey">{contact.citiesLine}</li>
           </ul>
           {social.length > 0 && (
-            <ul
-              className="mt-6 flex gap-4 text-xs uppercase tracking-[0.18em]"
-              aria-label="Social media"
-            >
+            <ul className="mt-6 flex gap-4 text-sm" aria-label="Social media">
               {social.map((s) => (
                 <li key={s.label}>
                   <a
@@ -71,14 +112,13 @@ export function Footer() {
           <p>
             © {new Date().getFullYear()} VYORA. All rights reserved. {general.copyrightNote}
           </p>
-          <div className="flex gap-6">
-            <Link to="/privacy" className="hover:text-ivory">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="hover:text-ivory">
-              Terms & Conditions
-            </Link>
-          </div>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-6 gap-y-2">
+            {LEGAL.map((l) => (
+              <Link key={l.to} to={l.to} className="hover:text-ivory">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>
@@ -90,7 +130,7 @@ function FooterCol({
   links,
 }: {
   title: string;
-  links: { to: NonNullable<LinkProps["to"]>; label: string }[];
+  links: readonly { to: NonNullable<LinkProps["to"]>; label: string }[];
 }) {
   return (
     <div className="md:col-span-2">

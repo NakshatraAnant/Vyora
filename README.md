@@ -6,7 +6,7 @@ pipeline, portfolio, services, materials, insights, media library, users, roles
 and audit log.
 
 Built on the existing TanStack Start + React frontend (originally created in
-[Lovable](https://lovable.dev)); the public design is unchanged.
+[Lovable](https://lovable.dev)).
 
 |              |                                                   |
 | ------------ | ------------------------------------------------- |
@@ -16,11 +16,11 @@ Built on the existing TanStack Start + React frontend (originally created in
 
 ## Quick start (local)
 
-Requirements: Node.js 20.12+ (tested on 24) and npm. Bun also works. No Docker
-needed — local development uses an embedded PostgreSQL (PGlite).
+Requirements: Node.js 22+ (tested on 24) and [Bun](https://bun.sh) for installing: the
+lockfile is `bun.lock`, and `npm install` would ignore it. No Docker needed — local development uses an embedded PostgreSQL (PGlite).
 
 ```bash
-npm install
+bun install
 cp .env.example .env          # then set APP_SECRET to a long random value
 npm run db:start              # terminal 1 — embedded Postgres on :54329 (data in .data/pglite)
 npm run db:setup              # terminal 2 — apply migrations + seed content
@@ -43,6 +43,11 @@ Or run database + migrations + seed + dev server together: `npm run dev:all`.
 | `npm run admin:create -- --email … --name …`    | Create a Super Admin, or reset one's password                                   |
 | `npm run typecheck` / `lint` / `test` / `build` | Quality gates (`npm run check` runs all four)                                   |
 | `npm run test:e2e`                              | HTTP smoke tests against a running server (`BASE_URL`, default :8080)           |
+| `npm run test:site`                             | Every page at three sizes in Chrome: errors, overflow, accessibility (`BASE`)   |
+| `npm run test:journeys`                         | Forms, filters, gallery, slider, boards and menu in Chrome (`BASE`)             |
+| `npm run test:journeys:admin`                   | Staff journey and every admin page, with a throwaway account                    |
+| `npm run notifications:tick`                    | One pass of message retries, reminders and housekeeping                         |
+| `npm run admin:reset-mfa`                       | Turn off two-step sign-in for a locked-out administrator                        |
 
 ## Documentation
 
@@ -50,9 +55,11 @@ Or run database + migrations + seed + dev server together: `npm run dev:all`.
 - [Database schema](docs/DATABASE.md)
 - [API reference (server functions & HTTP routes)](docs/API.md)
 - [Security, authentication & permissions](docs/SECURITY.md)
+- [Enquiries, notifications and pipeline](docs/LEADS.md)
 - [Deployment & operations](docs/DEPLOYMENT.md)
 - [Testing & quality report](docs/TESTING.md)
 - [Legal / professional items needing review](docs/COMPLIANCE.md)
+- [Transformation report, December 2026](docs/REPORT.md)
 
 ## Working with Lovable
 

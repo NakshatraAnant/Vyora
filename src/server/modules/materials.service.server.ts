@@ -15,8 +15,9 @@ import type { Actor } from "../auth/types";
 import { audit } from "../lib/audit.server";
 import { assertPublishAllowed } from "../auth/policy";
 import { AppError, isUniqueViolation } from "../lib/errors";
+import { recordRevision } from "./revisions.service.server";
 import { statusChange } from "./catalog.service.server";
-import { FALLBACK_IMAGE, imagesById, publiclyVisible } from "./common.server";
+import { FALLBACK_IMAGE, imagesById, publiclyVisible, releaseSlug } from "./common.server";
 
 export type PublicMaterial = {
   slug: string;
@@ -106,6 +107,12 @@ export async function saveMaterial(actor: Actor, input: z.output<typeof material
           .where(and(eq(materials.id, id), isNull(materials.deletedAt)));
         if (!prev) throw new AppError("NOT_FOUND", "Material not found.");
         assertPublishAllowed(actor, prev.publicationStatus, data.publicationStatus);
+        const rel = await tx
+          .select({ id: materialProjects.projectId })
+          .from(materialProjects)
+          .where(eq(materialProjects.materialId, id));
+        const snapshot = { ...prev, relatedProjectIds: rel.map((r) => r.id) };
+        await recordRevision(actor, "material", id, snapshot, tx);
         [row] = (await tx
           .update(materials)
           .set({
@@ -168,7 +175,11 @@ export async function saveMaterial(actor: Actor, input: z.output<typeof material
 export async function deleteMaterial(actor: Actor, id: string) {
   const [row] = await db()
     .update(materials)
-    .set({ deletedAt: new Date(), publicationStatus: "archived" })
+    .set({
+      deletedAt: new Date(),
+      slug: releaseSlug(materials.slug),
+      publicationStatus: "archived",
+    })
     .where(and(eq(materials.id, id), isNull(materials.deletedAt)))
     .returning();
   if (!row) throw new AppError("NOT_FOUND", "Material not found.");

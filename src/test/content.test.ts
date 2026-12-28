@@ -43,7 +43,7 @@ describe("seeded website content", () => {
     expect(projects.length).toBe(6);
     expect(projects.every((p) => p.nature === "concept")).toBe(true);
     expect((await publicArticles()).every((a) => a.isSample)).toBe(true);
-    expect((await publicMaterials()).length).toBe(12);
+    expect((await publicMaterials()).length).toBe(21);
     const verticals = await publicVerticals();
     expect(verticals.map((v) => v.name)).toEqual([
       "VYORA Homes",

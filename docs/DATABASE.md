@@ -14,6 +14,22 @@ PostgreSQL, defined in `src/server/db/schema.ts`, migrated by SQL files in
 Never change production tables by hand. (`drizzle/` and `supabase/migrations/` are
 reserved by Lovable and intentionally unused.)
 
+## Added in `0002_platform_expansion`
+
+Only adds: six tables and fifteen columns with defaults. Nothing is dropped or rewritten.
+
+| Table                 | Purpose                                                                          |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `outbox`              | Outgoing emails and CRM events; unique `dedupe_key`, attempts, lease, last error |
+| `staff_notifications` | In-app notifications per user                                                    |
+| `consultations`       | Requested dates, mode, status                                                    |
+| `lead_files`          | Private attachments (metadata; files are in object storage)                      |
+| `landing_pages`       | City and service pages                                                           |
+| `content_revisions`   | Earlier versions of pages, projects, articles, materials and city pages          |
+
+Leads gained kind, submission id, brief, contact preference, spam flag, fit, read, contact and
+response-target fields. Projects gained `template` and `case_study`. Users gained two-step fields.
+
 ## Tables
 
 | Module     | Table                     | Purpose / key constraints                                                                                                                                                                       |

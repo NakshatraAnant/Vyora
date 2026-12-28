@@ -28,7 +28,19 @@ use `decodeError()` from `src/lib/client-errors.ts`.
 | `getLegalPage`                                         | GET    | `{page: "page.privacy"\|"page.terms"}`                                    | Markdown body                                                                                                  |
 | `submitEnquiry`                                        | POST   | enquiry fields + `consent`, honeypot `website`, `elapsedMs`, `sourcePath` | `{ok:true, reference}` or `{ok:false, message, fieldErrors}`                                                   |
 
+| `getPhilosophyData`, `getProcessData`, `getFaqData` | GET | – | page copy |
+| `getInspirationData`, `getToolData` | GET | – | boards; options and copy for the brief, budget, consultation and partner forms |
+| `getEstimate` | POST | `{propertyType, finish, areaSqft}` | `{range, basis}`; `range` is `null` until rates are approved |
+| `getLocations`, `getLocation` | GET | – / `{slug}` | published city pages |
+| `getMaterialDetail` | GET | `{slug}` | material with related projects, or `null` |
+
+`submitEnquiry` also takes `kind`, `submissionId` (a repeat returns the same reference), `brief`,
+`consultation` and `contactPreference`, and returns a short-lived `uploadToken`.
+
 ## Auth (`src/functions/auth.ts`)
+
+`login` returns a five-minute challenge instead of a session when two-step sign-in is on;
+`verifyLoginCode` completes it. `startMfa`, `confirmMfa` and `disableMfa` manage it.
 
 | Function                             | Notes                                                                                                                     |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -73,12 +85,25 @@ use `decodeError()` from `src/lib/client-errors.ts`.
 | `adminAudit`, `adminAuditTypes`                                                                                                                             | `audit.read`                                                                               |
 | `adminDashboard`                                                                                                                                            | `dashboard.view` (sections depend on other permissions)                                    |
 
+| Added later                                                                                                      | Permission                             |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `adminLogContact`, `adminUpdateConsultation`                                                                     | `leads.write`                          |
+| `adminExportLeads`                                                                                               | `leads.export`                         |
+| `adminDeliveries`, `adminRetryDelivery`                                                                          | `leads.read_all`                       |
+| `adminNotifications`, `adminMarkRead`                                                                            | any admin user; own notifications only |
+| `adminResetMfa`                                                                                                  | `users.manage`                         |
+| `adminLandings`, `adminLanding`, `adminPreviewProject`, `adminPreviewLanding`, `adminRevisions`, `adminRevision` | `content.read`                         |
+| `adminSaveLanding`, `adminDeleteLanding`                                                                         | `site.write`                           |
+
 ## HTTP routes
 
-| Route              | Method                                   | Notes                                                                                                                                  |
-| ------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/admin/media` | POST multipart (`file`, `alt`, `folder`) | Same-origin check, session + `media.write`, 60 uploads/hour/user, ≤ `MEDIA_MAX_BYTES`, JPEG/PNG/WebP verified by content. `201 {item}` |
-| `/media/:id`       | GET                                      | Serves uploads; `Cache-Control: immutable`, `nosniff`, restrictive CSP                                                                 |
-| `/sitemap.xml`     | GET                                      | Static pages + published projects/articles                                                                                             |
-| `/robots.txt`      | GET                                      | Disallows `/admin` and `/api/`; points to sitemap                                                                                      |
-| `/api/health`      | GET                                      | `{status, database, ms}`; 503 when the DB is unreachable                                                                               |
+| Route                       | Method                                   | Notes                                                                                                                                  |
+| --------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/admin/media`          | POST multipart (`file`, `alt`, `folder`) | Same-origin check, session + `media.write`, 60 uploads/hour/user, ≤ `MEDIA_MAX_BYTES`, JPEG/PNG/WebP verified by content. `201 {item}` |
+| `/api/enquiry/files`        | POST multipart (`token`, `file`)         | Token from `submitEnquiry`; six files, 10 MB each, checked by content                                                                  |
+| `/api/admin/lead-files/:id` | GET                                      | Session, and permission to see that lead; always downloaded, never shown inline                                                        |
+| `/api/cron/tick`            | POST                                     | `Authorization: Bearer $CRON_SECRET`; retries, reminders, housekeeping                                                                 |
+| `/media/:id`                | GET                                      | Serves uploads; `Cache-Control: immutable`, `nosniff`, restrictive CSP                                                                 |
+| `/sitemap.xml`              | GET                                      | Static pages + published projects/articles                                                                                             |
+| `/robots.txt`               | GET                                      | Disallows `/admin` and `/api/`; points to sitemap                                                                                      |
+| `/api/health`               | GET                                      | `{status, database, ms}`; 503 when the DB is unreachable                                                                               |

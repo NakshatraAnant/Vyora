@@ -10,8 +10,9 @@ import type { Actor } from "../auth/types";
 import { audit } from "../lib/audit.server";
 import { assertPublishAllowed } from "../auth/policy";
 import { AppError, isUniqueViolation } from "../lib/errors";
+import { recordRevision } from "./revisions.service.server";
 import { statusChange } from "./catalog.service.server";
-import { FALLBACK_IMAGE, imagesById, iso, publiclyVisible } from "./common.server";
+import { FALLBACK_IMAGE, imagesById, iso, publiclyVisible, releaseSlug } from "./common.server";
 
 export type PublicArticleCard = {
   slug: string;
@@ -227,6 +228,12 @@ export async function saveArticle(actor: Actor, input: z.output<typeof articleIn
           .where(and(eq(articles.id, id), isNull(articles.deletedAt)));
         if (!prev) throw new AppError("NOT_FOUND", "Article not found.");
         assertPublishAllowed(actor, prev.publicationStatus, data.publicationStatus);
+        const relPrev = await tx
+          .select({ id: articleRelated.relatedId })
+          .from(articleRelated)
+          .where(eq(articleRelated.articleId, id));
+        const snapshot = { ...prev, relatedIds: relPrev.map((r) => r.id) };
+        await recordRevision(actor, "article", id, snapshot, tx);
         const publishedAt =
           data.publicationStatus === "published"
             ? (requested ?? prev.publishedAt ?? new Date())
@@ -285,7 +292,7 @@ export async function saveArticle(actor: Actor, input: z.output<typeof articleIn
 export async function deleteArticle(actor: Actor, id: string) {
   const [row] = await db()
     .update(articles)
-    .set({ deletedAt: new Date(), publicationStatus: "archived" })
+    .set({ deletedAt: new Date(), slug: releaseSlug(articles.slug), publicationStatus: "archived" })
     .where(and(eq(articles.id, id), isNull(articles.deletedAt)))
     .returning();
   if (!row) throw new AppError("NOT_FOUND", "Article not found.");

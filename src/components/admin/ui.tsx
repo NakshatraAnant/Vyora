@@ -293,7 +293,7 @@ export function ListInput({
           {value.length > 0 && (
             <ul className="space-y-1">
               {value.map((v, i) => (
-                <li key={`${i}-${v}`} className="flex items-center gap-2">
+                <li key={i} className="flex items-center gap-2">
                   <input
                     className={inputCls}
                     value={v}
@@ -471,7 +471,13 @@ export function Table({
   empty?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto rounded-sm border border-border bg-card">
+    // Focusable, so a table wider than the screen can be scrolled from the keyboard.
+    <div
+      role="region"
+      aria-label="Table"
+      tabIndex={0}
+      className="overflow-x-auto rounded-sm border border-border bg-card"
+    >
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="border-b border-border bg-muted/50 text-[0.68rem] uppercase tracking-[0.12em] text-muted-foreground">
           <tr>

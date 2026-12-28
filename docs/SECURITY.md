@@ -5,8 +5,9 @@
 - Staff accounts only; **no public sign-up**. The first Super Admin is created with
   `npm run admin:create` (password prompted or from `ADMIN_PASSWORD`); no credentials
   are hard-coded or committed.
-- Passwords: scrypt (N=2^17, r=8, p=1, 16-byte salt), policy ≥ 12 chars with a letter
-  and a digit. Unknown emails are checked against a dummy hash to equalise timing;
+- Passwords: scrypt (N=2^15, r=8, p=3, 16-byte salt), policy ≥ 12 chars with a letter
+  and a digit. Older N=2^17 hashes still work and are upgraded at the next sign-in. See
+  "Password hashing and Workers" below. Unknown emails are checked against a dummy hash to equalise timing;
   errors are generic ("email or password is incorrect").
 - Brute force: per-IP and per-email rate limits on login, plus an 8-failure lockout
   for 15 minutes.
@@ -15,9 +16,12 @@
   Idle expiry `SESSION_TTL_HOURS` (default 12 h, sliding) and absolute 7-day cap.
   Deactivating a user or changing their role revokes their sessions; changing
   your password signs out other sessions.
+- Two-step sign-in: authenticator app (TOTP, RFC 6238) with single-use recovery codes. Required
+  in production unless `ADMIN_MFA=optional`: staff without it can only reach the set-up screen.
+  An administrator can reset it for a colleague; `npm run admin:reset-mfa` covers a locked-out
+  last Super Admin.
 - Password reset: an administrator issues a single-use, 60-minute link (shown once
-  in the admin to share out-of-band). Automated email delivery needs an email
-  provider (see DEPLOYMENT.md).
+  in the admin to share out-of-band).
 
 ## Authorisation
 
@@ -53,6 +57,48 @@ The UI hides what a role can't use, but hiding is not relied upon.
 | Error disclosure       | Generic messages with reference ids; details only in server logs                                                                                                                                                    |
 | Sensitive data in logs | Structured logger redacts password/token/session/cookie/hash keys; IPs stored only as HMAC hashes                                                                                                                   |
 | Secrets                | Server-only env validated at start; `.env` git-ignored; `.env.example` placeholders only                                                                                                                            |
+
+## Response headers
+
+Set in `src/server/lib/security-headers.ts` for every response the server produces, and in
+`public/_headers` for static files served by the host.
+
+| Header                    | Value                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| Content-Security-Policy   | `script-src 'self'` plus a new nonce per request; no framing, plugins or foreign form posts |
+| X-Frame-Options           | `DENY`, unless `FRAME_ANCESTORS` is set                                                     |
+| Strict-Transport-Security | One year, including subdomains                                                              |
+| Referrer-Policy           | `strict-origin-when-cross-origin`                                                           |
+| X-Content-Type-Options    | `nosniff`                                                                                   |
+| Permissions-Policy        | Camera, microphone, location and similar off                                                |
+
+CSP, framing and HSTS apply to production builds; the dev server needs inline scripts for hot
+reload. HSTS with `includeSubDomains` affects every subdomain: confirm they all use HTTPS
+before the first production release. Lovable's editor preview shows the site in a frame, so set
+`FRAME_ANCESTORS` there if the preview goes blank.
+
+## Configuration checks
+
+A production server refuses to serve (503, reason in the log only) when `SITE_URL` is missing,
+local or not https, when `APP_SECRET` is a placeholder, or when a chosen provider lacks its
+keys. `/api/health` reports the same failure to uptime monitors.
+
+## Password hashing and Workers
+
+scrypt with N=2^17, r=8 needs 128 MiB, which is the whole memory limit of a Cloudflare Worker.
+Measured in Cloudflare's own runtime (workerd, run locally):
+
+| Setting       | Memory  | Time   |
+| ------------- | ------- | ------ |
+| 2^17, p=1     | 128 MiB | 530 ms |
+| 2^16, p=2     | 64 MiB  | 417 ms |
+| **2^15, p=3** | 32 MiB  | 280 ms |
+| 2^14, p=5     | 16 MiB  | 225 ms |
+
+All four are settings OWASP lists as equivalent in strength. The local runtime did **not**
+enforce the memory limit, so the old setting could not be shown to fail; 2^15 was chosen for
+headroom. Real Cloudflare hosting has not been tested, and its CPU limit on the free plan is
+well below 280 ms, so sign-in needs a paid Workers plan or a Node host.
 
 ## Personal data (DPDP Act 2023)
 

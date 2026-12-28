@@ -1,4 +1,4 @@
-import { and, inArray, isNull, lte, eq, or, type SQL } from "drizzle-orm";
+import { and, inArray, isNull, lte, eq, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { ImageDto } from "@/lib/media";
 import { db } from "../db/client.server";
@@ -41,3 +41,10 @@ export function publiclyVisible(cols: {
 }
 
 export const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+
+/**
+ * Soft-deleted records keep their row (audit, references) but give up their slug, so
+ * the same URL can be reused for new content instead of failing with "slug already used".
+ */
+export const releaseSlug = (col: PgColumn) =>
+  sql`${col} || '--deleted-' || substr(md5(random()::text), 1, 8)`;

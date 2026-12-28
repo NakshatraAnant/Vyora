@@ -28,6 +28,9 @@ import { hasPermission } from "@/lib/permissions";
 import type { Paged } from "@/lib/validation";
 import { db, rowsOf } from "../db/client.server";
 import {
+  consultations,
+  CONSULTATION_STATUSES,
+  LEAD_KINDS,
   leadActivities,
   leadNotes,
   leadStatuses,
@@ -43,7 +46,16 @@ import { audit } from "../lib/audit.server";
 import { AppError, forbidden } from "../lib/errors";
 import { log } from "../lib/logger.server";
 import { hitRateLimit } from "../lib/rate-limit.server";
+import { briefRows } from "@/lib/brief";
+import { qualify } from "@/lib/qualification";
 import { getBlock } from "./content.service.server";
+import { filesForLead, uploadTokenFor } from "./lead-files.service.server";
+import {
+  deliveriesForLead,
+  dispatchOutbox,
+  enqueueForNewLead,
+  notifyAssigned,
+} from "./notifications.service.server";
 
 export const LOST_REASONS = [
   "Budget mismatch",
@@ -114,17 +126,27 @@ export async function submitEnquiry(raw: unknown, meta: IntakeMeta): Promise<Enq
   }
   const d = parsed.data;
 
-  // Spam controls: honeypot and implausibly fast submissions get a fake success (don't teach bots).
-  if (d.website || (d.elapsedMs !== undefined && d.elapsedMs < 2500)) {
-    log.warn("enquiry.spam_suspected", { honeypot: !!d.website, elapsedMs: d.elapsedMs });
-    return { ok: true, reference: "VY-RECEIVED" };
+  if (d.submissionId) {
+    const [seen] = await db()
+      .select({ id: leads.id, reference: leads.reference })
+      .from(leads)
+      .where(eq(leads.submissionId, d.submissionId));
+    if (seen)
+      return { ok: true, reference: seen.reference, uploadToken: await uploadTokenFor(seen.id) };
   }
+
+  // Honeypot or implausibly fast: could still be a person with an eager autofill, so the lead is
+  // stored and shown under "Suspected spam". It just doesn't alert anyone or email the address.
+  const isSpam = !!d.website || (d.elapsedMs !== undefined && d.elapsedMs < 2500);
+  if (isSpam) log.warn("enquiry.spam_suspected", { honeypot: !!d.website, elapsedMs: d.elapsedMs });
   const ipKey = meta.ipHash ?? "unknown";
   const [byIp, byEmail] = await Promise.all([
-    hitRateLimit(`enquiry:ip:${ipKey}`, 5, 3600),
+    // Generous on purpose: mobile networks and offices put many people behind one address.
+    hitRateLimit(`enquiry:ip:${ipKey}`, 30, 3600),
     hitRateLimit(`enquiry:email:${normalizeEmail(d.email)}`, 3, 86400),
   ]);
   if (!byIp.allowed || !byEmail.allowed) {
+    log.warn("enquiry.rate_limited", { by: byIp.allowed ? "email" : "address" });
     return {
       ok: false,
       message:
@@ -134,21 +156,46 @@ export async function submitEnquiry(raw: unknown, meta: IntakeMeta): Promise<Enq
 
   const options = await getBlock("site.enquiry");
   const fieldErrors: Errors = {};
-  if (!options.projectTypes.includes(d.projectType))
+  // Which fields must be present depends on the form and was checked above; here only the values.
+  if (d.projectType && !options.projectTypes.includes(d.projectType))
     fieldErrors.projectType = "Please choose a project type.";
-  if (!options.propertyTypes.includes(d.propertyType))
+  if (d.propertyType && !options.propertyTypes.includes(d.propertyType))
     fieldErrors.propertyType = "Please choose a property type.";
-  if (!options.budgets.includes(d.budget)) fieldErrors.budget = "Please choose a budget range.";
-  if (!options.timelines.includes(d.timeline)) fieldErrors.timeline = "Please choose a timeline.";
+  if (d.budget && !options.budgets.includes(d.budget))
+    fieldErrors.budget = "Please choose a budget range.";
+  if (d.timeline && !options.timelines.includes(d.timeline))
+    fieldErrors.timeline = "Please choose a timeline.";
+  if (d.consultation) {
+    const today = startOfDayInZone(new Date(), -330).getTime();
+    const bad = d.consultation.preferredDates.some((x) => {
+      const t = Date.parse(`${x}T00:00:00+05:30`);
+      return Number.isNaN(t) || t < today || t > today + 120 * 86400_000;
+    });
+    if (bad) fieldErrors.consultation = "Please choose dates within the next four months.";
+  }
   if (Object.keys(fieldErrors).length)
     return { ok: false, message: "Please check the highlighted fields.", fieldErrors };
 
+  const settings = await getBlock("site.leads");
   const emailN = normalizeEmail(d.email);
   const phoneN = normalizePhone(d.phone);
   const dup = await findPossibleDuplicate(emailN, phoneN);
   const area = d.area ? Number(d.area.replace(/[,\s]/g, "")) : null;
   const reference = await nextReference();
   const statusId = await defaultStatusId();
+
+  const assignedToId = settings.autoAssign && !isSpam ? await leastLoadedExecutive() : null;
+  const now = new Date();
+  const { total: qualification } = qualify({
+    budget: d.budget,
+    timeline: d.timeline,
+    areaSqft: area,
+    description: d.description,
+    city: d.city,
+    servedCities: settings.servedCities,
+    kind: d.kind,
+    briefAnswers: briefRows(d.brief).length,
+  });
 
   const lead = await db().transaction(async (tx) => {
     const [row] = await tx
@@ -170,23 +217,86 @@ export async function submitEnquiry(raw: unknown, meta: IntakeMeta): Promise<Enq
         source: "website",
         sourceDetail: d.sourcePath.slice(0, 200),
         statusId,
-        priority: "normal",
+        priority: isSpam ? "low" : "normal",
         possibleDuplicateOfId: dup?.id ?? null,
-        consentAt: new Date(),
+        consentAt: now,
         ipHash: meta.ipHash,
+        kind: d.kind,
+        submissionId: d.submissionId ?? null,
+        contactPreference: d.contactPreference,
+        brief: d.brief ?? null,
+        qualification,
+        isSpam,
+        assignedToId,
+        slaDueAt: isSpam ? null : new Date(now.getTime() + settings.responseHours * 3600_000),
       })
+      // Two identical submissions in flight at once: the loser inserts nothing.
+      .onConflictDoNothing({ target: leads.submissionId })
       .returning({ id: leads.id });
-    await tx
-      .insert(leadActivities)
-      .values({ leadId: row!.id, type: "created", toValue: "website" });
+    if (!row) return null;
+    await tx.insert(leadActivities).values({ leadId: row.id, type: "created", toValue: "website" });
     if (dup)
       await tx
         .insert(leadActivities)
-        .values({ leadId: row!.id, type: "duplicate_flagged", toValue: dup.reference });
-    return row!;
+        .values({ leadId: row.id, type: "duplicate_flagged", toValue: dup.reference });
+    if (assignedToId) {
+      const [u] = await tx
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, assignedToId));
+      await tx
+        .insert(leadActivities)
+        .values({ leadId: row.id, type: "assigned", toValue: `${u?.name} (automatic)` });
+    }
+    if (d.consultation)
+      await tx.insert(consultations).values({ leadId: row.id, ...d.consultation });
+    if (!isSpam)
+      await enqueueForNewLead(tx, {
+        id: row.id,
+        reference,
+        kind: d.kind,
+        email: d.email.trim(),
+        city: d.city,
+        assignedToId,
+      });
+    return row;
   });
-  log.info("enquiry.received", { leadId: lead.id, reference, duplicate: !!dup });
-  return { ok: true, reference };
+  if (!lead) {
+    const [first] = await db()
+      .select({ id: leads.id, reference: leads.reference })
+      .from(leads)
+      .where(eq(leads.submissionId, d.submissionId!));
+    return {
+      ok: true,
+      reference: first!.reference,
+      uploadToken: await uploadTokenFor(first!.id),
+    };
+  }
+  log.info("enquiry.received", { leadId: lead.id, reference, kind: d.kind, duplicate: !!dup });
+  // Committed. First delivery attempt is time-boxed; whatever it doesn't finish is retried later.
+  if (!isSpam)
+    await dispatchOutbox({ leadId: lead.id, limit: 6, budgetMs: 4000 }).catch((error) =>
+      log.error("outbox.first_attempt_failed", { leadId: lead.id, error }),
+    );
+  return { ok: true, reference, uploadToken: await uploadTokenFor(lead.id) };
+}
+
+/** The active sales executive with the fewest open leads (ties: whoever was added first). */
+async function leastLoadedExecutive(): Promise<string | null> {
+  const [u] = await db()
+    .select({ id: users.id, n: count(leadStatuses.id) })
+    .from(users)
+    .innerJoin(roles, eq(roles.id, users.roleId))
+    .leftJoin(leads, and(eq(leads.assignedToId, users.id), isNull(leads.deletedAt)))
+    .leftJoin(
+      leadStatuses,
+      and(eq(leadStatuses.id, leads.statusId), eq(leadStatuses.isClosed, false)),
+    )
+    .where(and(eq(roles.key, "sales_executive"), eq(users.isActive, true)))
+    .groupBy(users.id, users.createdAt)
+    .orderBy(asc(count(leadStatuses.id)), asc(users.createdAt))
+    .limit(1);
+  return u?.id ?? null;
 }
 
 // ───────────── visibility ─────────────
@@ -220,8 +330,17 @@ export const leadListQuery = z.object({
   assigned: z.union([z.literal("me"), z.literal("unassigned"), z.string().uuid()]).optional(),
   followUp: z.enum(["overdue", "today", "upcoming"]).optional(),
   duplicates: z.coerce.boolean().optional(),
+  unread: z.coerce.boolean().optional(),
+  spam: z.coerce.boolean().optional(),
+  late: z.coerce.boolean().optional(),
+  kind: z.enum(LEAD_KINDS).optional(),
+  city: z.string().trim().max(80).optional(),
+  budget: z.string().trim().max(80).optional(),
+  projectType: z.string().trim().max(80).optional(),
   open: z.coerce.boolean().optional(),
-  sort: z.enum(["newest", "oldest", "follow_up"]).default("newest"),
+  sort: z.enum(["newest", "oldest", "follow_up", "qualification"]).default("newest"),
+  /** Browser timezone offset in minutes (Date#getTimezoneOffset); defaults to IST. */
+  tzOffsetMinutes: z.coerce.number().int().min(-840).max(840).optional(),
 });
 export type LeadListQuery = z.input<typeof leadListQuery>;
 
@@ -240,23 +359,42 @@ export type LeadRow = {
   nextFollowUpAt: string | null;
   possibleDuplicate: boolean;
   submittedAt: string;
+  kind: (typeof LEAD_KINDS)[number];
+  unread: boolean;
+  qualification: number;
+  score: "A" | "B" | "C" | null;
+  source: string;
+  lastContactedAt: string | null;
+  /** Response target: due time, or null once answered or not applicable. */
+  slaDueAt: string | null;
 };
 
-function startOfDay(d = new Date()) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
+/**
+ * Start of the viewer's day. `tzOffsetMinutes` is the browser's Date#getTimezoneOffset()
+ * (IST = -330), so "due today" matches the team's calendar, not the server's (often UTC).
+ */
+export function startOfDayInZone(now: Date, tzOffsetMinutes: number) {
+  const local = new Date(now.getTime() - tzOffsetMinutes * 60_000);
+  local.setUTCHours(0, 0, 0, 0);
+  return new Date(local.getTime() + tzOffsetMinutes * 60_000);
 }
 
-export async function listLeads(actor: Actor, input: LeadListQuery): Promise<Paged<LeadRow>> {
-  const q = leadListQuery.parse(input);
+function leadFilter(actor: Actor, q: z.output<typeof leadListQuery>) {
   const now = new Date();
-  const today = startOfDay(now);
+  const today = startOfDayInZone(now, q.tzOffsetMinutes ?? -330);
   const tomorrow = new Date(today.getTime() + 86400_000);
   const term = q.q ? `%${q.q.replace(/[%_]/g, "")}%` : undefined;
-  const where = and(
+  return and(
     isNull(leads.deletedAt),
     visibilityFilter(actor),
+    // Suspected spam has its own view, but a search always looks everywhere.
+    q.spam ? eq(leads.isSpam, true) : term ? undefined : eq(leads.isSpam, false),
+    q.unread ? isNull(leads.readAt) : undefined,
+    q.late ? and(isNull(leads.firstContactedAt), lt(leads.slaDueAt, now)) : undefined,
+    q.kind ? eq(leads.kind, q.kind) : undefined,
+    q.city ? ilike(leads.city, `%${q.city.replace(/[%_]/g, "")}%`) : undefined,
+    q.budget ? eq(leads.budget, q.budget) : undefined,
+    q.projectType ? eq(leads.projectType, q.projectType) : undefined,
     term
       ? or(
           ilike(leads.name, term),
@@ -282,14 +420,21 @@ export async function listLeads(actor: Actor, input: LeadListQuery): Promise<Pag
       : undefined,
     q.followUp === "upcoming" ? gte(leads.nextFollowUpAt, now) : undefined,
     q.duplicates ? isNotNull(leads.possibleDuplicateOfId) : undefined,
-    q.open ? eq(leadStatuses.isClosed, false) : undefined,
+    q.open || q.late ? eq(leadStatuses.isClosed, false) : undefined,
   );
+}
+
+export async function listLeads(actor: Actor, input: LeadListQuery): Promise<Paged<LeadRow>> {
+  const q = leadListQuery.parse(input);
+  const where = leadFilter(actor, q);
   const order =
     q.sort === "oldest"
       ? [asc(leads.submittedAt)]
       : q.sort === "follow_up"
         ? [sql`${leads.nextFollowUpAt} ASC NULLS LAST`, desc(leads.submittedAt)]
-        : [desc(leads.submittedAt)];
+        : q.sort === "qualification"
+          ? [desc(leads.qualification), desc(leads.submittedAt)]
+          : [desc(leads.submittedAt)];
   const [rows, [total]] = await Promise.all([
     db()
       .select({ lead: leads, status: leadStatuses, assigneeName: users.name })
@@ -322,6 +467,13 @@ export async function listLeads(actor: Actor, input: LeadListQuery): Promise<Pag
       nextFollowUpAt: l.nextFollowUpAt?.toISOString() ?? null,
       possibleDuplicate: !!l.possibleDuplicateOfId,
       submittedAt: l.submittedAt.toISOString(),
+      kind: l.kind,
+      unread: !l.readAt,
+      qualification: l.qualification,
+      score: l.score,
+      source: l.source,
+      lastContactedAt: l.lastContactedAt?.toISOString() ?? null,
+      slaDueAt: !l.firstContactedAt && !s.isClosed ? (l.slaDueAt?.toISOString() ?? null) : null,
     })),
     total: total?.n ?? 0,
     page: q.page,
@@ -333,6 +485,26 @@ export async function listLeads(actor: Actor, input: LeadListQuery): Promise<Pag
 
 export async function getLead(actor: Actor, id: string) {
   const l = await loadVisibleLead(actor, id);
+  // Opening a lead marks it read for the whole team, once.
+  if (!l.readAt) {
+    const done = await db()
+      .update(leads)
+      .set({ readAt: new Date() })
+      .where(and(eq(leads.id, id), isNull(leads.readAt)))
+      .returning({ id: leads.id });
+    if (done.length)
+      await db().insert(leadActivities).values({ leadId: id, actorId: actor.id, type: "opened" });
+  }
+  const [files, deliveries, meetings] = await Promise.all([
+    filesForLead(id),
+    deliveriesForLead(id),
+    db()
+      .select()
+      .from(consultations)
+      .where(eq(consultations.leadId, id))
+      .orderBy(desc(consultations.createdAt)),
+  ]);
+  const settings = await getBlock("site.leads");
   const [status] = await db().select().from(leadStatuses).where(eq(leadStatuses.id, l.statusId));
   const [assignee] = l.assignedToId
     ? await db()
@@ -387,7 +559,7 @@ export async function getLead(actor: Actor, id: string) {
     })
     .from(leads)
     .where(and(eq(leads.possibleDuplicateOfId, id), isNull(leads.deletedAt)));
-  const { ipHash: _ip, emailNormalized: _e, phoneNormalized: _p, ...lead } = l;
+  const { ipHash: _ip, emailNormalized: _e, phoneNormalized: _p, submissionId: _s, ...lead } = l;
   return {
     lead: {
       ...lead,
@@ -398,7 +570,31 @@ export async function getLead(actor: Actor, id: string) {
       firstContactedAt: l.firstContactedAt?.toISOString() ?? null,
       consentAt: l.consentAt?.toISOString() ?? null,
       deletedAt: null,
+      readAt: null,
+      lastContactedAt: l.lastContactedAt?.toISOString() ?? null,
+      slaDueAt: l.slaDueAt?.toISOString() ?? null,
     },
+    qualificationParts: qualify({
+      budget: l.budget,
+      timeline: l.timeline,
+      areaSqft: l.areaSqft,
+      description: l.description,
+      city: l.city,
+      servedCities: settings.servedCities,
+      kind: l.kind,
+      briefAnswers: briefRows(l.brief).length,
+    }).parts,
+    files,
+    deliveries,
+    consultations: meetings.map((m) => ({
+      id: m.id,
+      status: m.status,
+      mode: m.mode,
+      preferredDates: m.preferredDates,
+      timeWindow: m.timeWindow,
+      location: m.location,
+      scheduledFor: m.scheduledFor?.toISOString() ?? null,
+    })),
     status: status!,
     assignee: assignee ?? null,
     notes: notes.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() })),
@@ -424,6 +620,7 @@ export const leadUpdateInput = z
     assignedToId: z.string().uuid().nullable().optional(),
     nextFollowUpAt: z.string().datetime({ offset: true }).nullable().optional(),
     lostReason: z.string().trim().max(300).optional(),
+    isSpam: z.boolean().optional(),
   })
   .strict();
 
@@ -450,7 +647,11 @@ export async function updateLead(actor: Actor, input: z.input<typeof leadUpdateI
       });
     set.statusId = to.id;
     if (to.isClosed && !to.isWon) set.lostReason = reason;
-    if (!lead.firstContactedAt && !to.isDefault) set.firstContactedAt = new Date();
+    // Moving a lead forward means it was contacted; closing a lead straight from new does not.
+    if (!to.isDefault && !to.isClosed) {
+      set.lastContactedAt = new Date();
+      if (!lead.firstContactedAt) set.firstContactedAt = new Date();
+    }
     acts.push({ type: "status_changed", fromValue: from?.label ?? null, toValue: to.label });
   }
   if (
@@ -466,6 +667,10 @@ export async function updateLead(actor: Actor, input: z.input<typeof leadUpdateI
   if (d.score !== undefined && d.score !== lead.score) {
     set.score = d.score;
     acts.push({ type: "score_changed", fromValue: lead.score, toValue: d.score });
+  }
+  if (d.isSpam !== undefined && d.isSpam !== lead.isSpam) {
+    set.isSpam = d.isSpam;
+    acts.push({ type: d.isSpam ? "marked_spam" : "not_spam", fromValue: null, toValue: null });
   }
   if (d.nextFollowUpAt !== undefined) {
     const next = d.nextFollowUpAt ? new Date(d.nextFollowUpAt) : null;
@@ -506,6 +711,8 @@ export async function updateLead(actor: Actor, input: z.input<typeof leadUpdateI
       await tx
         .insert(leadActivities)
         .values(acts.map((a) => ({ ...a, leadId: lead.id, actorId: actor.id })));
+    if (set.assignedToId && set.assignedToId !== actor.id)
+      await notifyAssigned(tx, lead, set.assignedToId);
     await audit(
       actor,
       {
@@ -520,7 +727,145 @@ export async function updateLead(actor: Actor, input: z.input<typeof leadUpdateI
       tx,
     );
   });
+  if (set.assignedToId && set.assignedToId !== actor.id)
+    await dispatchOutbox({ leadId: lead.id, limit: 2, budgetMs: 3000 }).catch((error) =>
+      log.error("outbox.assign_failed", { leadId: lead.id, error }),
+    );
   return { changed: true };
+}
+
+/** Record that someone actually spoke or wrote to the customer. Stops the response clock. */
+export async function logContact(
+  actor: Actor,
+  leadId: string,
+  channel: "call" | "whatsapp" | "email" | "meeting",
+) {
+  if (!hasPermission(actor.permissions, "leads.write")) throw forbidden();
+  const lead = await loadVisibleLead(actor, leadId);
+  const now = new Date();
+  await db().transaction(async (tx) => {
+    await tx
+      .update(leads)
+      .set({
+        lastContactedAt: now,
+        firstContactedAt: lead.firstContactedAt ?? now,
+        updatedAt: now,
+      })
+      .where(eq(leads.id, lead.id));
+    await tx
+      .insert(leadActivities)
+      .values({ leadId: lead.id, actorId: actor.id, type: "contacted", toValue: channel });
+  });
+}
+
+export const consultationUpdateInput = z.object({
+  id: z.string().uuid(),
+  leadId: z.string().uuid(),
+  status: z.enum(CONSULTATION_STATUSES),
+  scheduledFor: z.string().datetime({ offset: true }).nullable(),
+});
+
+export async function updateConsultation(
+  actor: Actor,
+  d: z.output<typeof consultationUpdateInput>,
+) {
+  if (!hasPermission(actor.permissions, "leads.write")) throw forbidden();
+  const lead = await loadVisibleLead(actor, d.leadId);
+  if (d.status === "confirmed" && !d.scheduledFor)
+    throw new AppError("VALIDATION", "Choose the agreed date and time first.", {
+      scheduledFor: "Required",
+    });
+  const when = d.scheduledFor ? new Date(d.scheduledFor) : null;
+  const [row] = await db()
+    .update(consultations)
+    .set({
+      status: d.status,
+      scheduledFor: when,
+      ...(d.status === "confirmed" ? { confirmedAt: new Date() } : {}),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(consultations.id, d.id), eq(consultations.leadId, lead.id)))
+    .returning();
+  if (!row) throw new AppError("NOT_FOUND", "Consultation not found.");
+  // A confirmed meeting becomes the lead's next follow-up, so it shows in everyone's queue.
+  if (d.status === "confirmed")
+    await db()
+      .update(leads)
+      .set({ nextFollowUpAt: when, updatedAt: new Date() })
+      .where(eq(leads.id, lead.id));
+  await db()
+    .insert(leadActivities)
+    .values({
+      leadId: lead.id,
+      actorId: actor.id,
+      type: `consultation_${d.status}`,
+      toValue: when?.toISOString() ?? null,
+    });
+  await audit(actor, {
+    action: "lead.consultation_updated",
+    entityType: "lead",
+    entityId: lead.id,
+    summary: `${lead.reference}: ${d.status}`,
+  });
+}
+
+/** Spreadsheet programs run cells that start with these characters as formulas. */
+const csvCell = (v: unknown) => {
+  const s = v == null ? "" : String(v);
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
+const EXPORT_LIMIT = 5000;
+
+/** CSV of the current filter. Needs its own permission and is always audited. */
+export async function exportLeads(actor: Actor, input: LeadListQuery) {
+  if (!hasPermission(actor.permissions, "leads.export")) throw forbidden();
+  const where = leadFilter(actor, leadListQuery.parse(input));
+  const rows = await db()
+    .select({ l: leads, status: leadStatuses.label, assignee: users.name })
+    .from(leads)
+    .innerJoin(leadStatuses, eq(leadStatuses.id, leads.statusId))
+    .leftJoin(users, eq(users.id, leads.assignedToId))
+    .where(where)
+    .orderBy(desc(leads.submittedAt))
+    .limit(EXPORT_LIMIT);
+  const head =
+    "Reference,Submitted,Type,Name,Email,Phone,Prefers,City,Project,Property,Area sq ft,Budget,Timeline,Status,Priority,Score,Qualification,Assigned to,Source,Last contact,Next follow-up,Lost reason,Description";
+  const body = rows.map(({ l, status, assignee }) =>
+    [
+      l.reference,
+      l.submittedAt.toISOString(),
+      l.kind,
+      l.name,
+      l.email,
+      l.phone,
+      l.contactPreference,
+      l.city,
+      l.projectType,
+      l.propertyType,
+      l.areaSqft,
+      l.budget,
+      l.timeline,
+      status,
+      l.priority,
+      l.score,
+      l.qualification,
+      assignee,
+      l.source,
+      l.lastContactedAt?.toISOString(),
+      l.nextFollowUpAt?.toISOString(),
+      l.lostReason,
+      l.description,
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  await audit(actor, {
+    action: "lead.exported",
+    entityType: "lead",
+    summary: `Exported ${rows.length} leads`,
+    metadata: { count: rows.length },
+  });
+  return { csv: `\uFEFF${[head, ...body].join("\r\n")}`, count: rows.length };
 }
 
 export async function addLeadNote(actor: Actor, leadId: string, body: string) {
@@ -536,8 +881,6 @@ export async function addLeadNote(actor: Actor, leadId: string, body: string) {
     await tx
       .insert(leadActivities)
       .values({ leadId: lead.id, actorId: actor.id, type: "note_added" });
-    if (!lead.firstContactedAt)
-      await tx.update(leads).set({ firstContactedAt: new Date() }).where(eq(leads.id, lead.id));
   });
   await audit(actor, {
     action: "lead.note_added",
@@ -719,10 +1062,21 @@ export async function assignableUsers() {
 
 export async function leadStats(actor: Actor) {
   const vis = visibilityFilter(actor);
-  const base = and(isNull(leads.deletedAt), vis);
+  const base = and(isNull(leads.deletedAt), eq(leads.isSpam, false), vis);
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 86400_000);
-  const [byStatus, [week], [overdue], [unassigned], [dups], responseRows] = await Promise.all([
+  const [
+    byStatus,
+    [week],
+    [overdue],
+    [unassigned],
+    [dups],
+    responseRows,
+    [unread],
+    [late],
+    byCity,
+    [spam],
+  ] = await Promise.all([
     db()
       .select({
         id: leadStatuses.id,
@@ -763,6 +1117,34 @@ export async function leadStats(actor: Actor) {
           gte(leads.submittedAt, new Date(now.getTime() - 90 * 86400_000)),
         ),
       ),
+    db()
+      .select({ n: count() })
+      .from(leads)
+      .where(and(base, isNull(leads.readAt))),
+    db()
+      .select({ n: count() })
+      .from(leads)
+      .innerJoin(leadStatuses, eq(leadStatuses.id, leads.statusId))
+      .where(
+        and(
+          base,
+          isNull(leads.firstContactedAt),
+          lt(leads.slaDueAt, now),
+          eq(leadStatuses.isClosed, false),
+        ),
+      ),
+    db()
+      .select({ city: leads.city, n: count() })
+      .from(leads)
+      .where(base)
+      .groupBy(leads.city)
+      .orderBy(desc(count()))
+      .limit(6),
+    // Suspected spam alerts nobody, so what hasn't been looked at is counted here.
+    db()
+      .select({ n: count() })
+      .from(leads)
+      .where(and(isNull(leads.deletedAt), eq(leads.isSpam, true), isNull(leads.readAt), vis)),
   ]);
   const total = byStatus.reduce((s, r) => s + Number(r.n), 0);
   const won = byStatus.filter((r) => r.isWon).reduce((s, r) => s + Number(r.n), 0);
@@ -774,6 +1156,10 @@ export async function leadStats(actor: Actor) {
   return {
     total,
     newThisWeek: week?.n ?? 0,
+    unread: unread?.n ?? 0,
+    spamToCheck: spam?.n ?? 0,
+    lateResponses: late?.n ?? 0,
+    byCity: byCity.map((c) => ({ city: c.city || "Not given", count: Number(c.n) })),
     overdueFollowUps: overdue?.n ?? 0,
     unassignedOpen: unassigned?.n ?? 0,
     possibleDuplicates: dups?.n ?? 0,

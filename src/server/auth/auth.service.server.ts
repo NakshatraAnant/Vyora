@@ -11,7 +11,13 @@ import { audit } from "../lib/audit.server";
 import { randomToken, sha256Hex } from "../lib/crypto.server";
 import { AppError } from "../lib/errors";
 import { log } from "../lib/logger.server";
-import { dummyHash, hashPassword, passwordProblem, verifyPassword } from "./password.server";
+import {
+  dummyHash,
+  hashPassword,
+  needsRehash,
+  passwordProblem,
+  verifyPassword,
+} from "./password.server";
 import type { Actor } from "./types";
 
 export const MAX_FAILED_LOGINS = 8;
@@ -20,7 +26,12 @@ export const LOCKOUT_MINUTES = 15;
 const ABSOLUTE_SESSION_DAYS = 7;
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
-const INVALID = "The email or password is incorrect.";
+/**
+ * One message for every failed sign-in. Unknown address, wrong password, locked and deactivated
+ * accounts must be indistinguishable, or the form tells an attacker who works here.
+ */
+const INVALID =
+  "We couldn't sign you in. Check your email and password; after several failed attempts, sign-in pauses for 15 minutes.";
 
 export async function authenticate(email: string, password: string) {
   const [user] = await db()
@@ -29,15 +40,12 @@ export async function authenticate(email: string, password: string) {
     .where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`)
     .limit(1);
 
-  if (!user) {
+  const locked = !!user?.lockedUntil && user.lockedUntil > new Date();
+  if (!user || locked) {
+    // Same work as a real check, so response time reveals nothing either.
     await verifyPassword(password, await dummyHash());
+    if (user) log.warn("auth.locked_attempt", { userId: user.id });
     throw new AppError("UNAUTHENTICATED", INVALID);
-  }
-  if (user.lockedUntil && user.lockedUntil > new Date()) {
-    throw new AppError(
-      "RATE_LIMITED",
-      "This account is temporarily locked after repeated failed sign-ins. Try again later.",
-    );
   }
   const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) {
@@ -53,10 +61,19 @@ export async function authenticate(email: string, password: string) {
     if (lock) log.warn("auth.locked", { userId: user.id });
     throw new AppError("UNAUTHENTICATED", INVALID);
   }
-  if (!user.isActive) throw new AppError("FORBIDDEN", "This account has been deactivated.");
+  if (!user.isActive) {
+    log.warn("auth.deactivated_attempt", { userId: user.id });
+    throw new AppError("UNAUTHENTICATED", INVALID);
+  }
   await db()
     .update(users)
-    .set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() })
+    .set({
+      failedLoginCount: 0,
+      lockedUntil: null,
+      // With MFA the sign-in only counts once the second step succeeds.
+      ...(user.mfaEnabledAt ? {} : { lastLoginAt: new Date() }),
+      ...(needsRehash(user.passwordHash) ? { passwordHash: await hashPassword(password) } : {}),
+    })
     .where(eq(users.id, user.id));
   return user;
 }
@@ -104,6 +121,7 @@ export async function actorFromToken(token: string, ipHash: string | null): Prom
       email: users.email,
       name: users.name,
       isActive: users.isActive,
+      mfaEnabledAt: users.mfaEnabledAt,
       roleId: roles.id,
       roleKey: roles.key,
       roleName: roles.name,
@@ -120,20 +138,24 @@ export async function actorFromToken(token: string, ipHash: string | null): Prom
     await db().delete(sessions).where(eq(sessions.id, row.sessionId));
     return null;
   }
+  let renewedUntil: Date | undefined;
   if (now - row.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
     const expiresAt = new Date(Math.min(now + env().SESSION_TTL_HOURS * 3600_000, absoluteEnd));
     await db()
       .update(sessions)
       .set({ lastSeenAt: new Date(now), expiresAt })
       .where(eq(sessions.id, row.sessionId));
+    renewedUntil = expiresAt;
   }
   return {
+    ...(renewedUntil ? { renewedUntil } : {}),
     id: row.userId,
     email: row.email,
     name: row.name,
     roleKey: row.roleKey,
     roleName: row.roleName,
     permissions: await permissionsForRole(row.roleId, row.roleKey),
+    mfaEnabled: !!row.mfaEnabledAt,
     sessionId: row.sessionId,
     ipHash,
   };

@@ -15,6 +15,8 @@ import {
   projects as sampleProjects,
   services as sampleServices,
 } from "@/data/site";
+import { CONCEPT_DETAILS, LANDINGS, MATERIAL_DETAILS, NEW_MATERIALS } from "@/data/expansion";
+import { EMPTY_CASE_STUDY } from "@/lib/case-study";
 import { DEFAULT_ROLES } from "@/lib/permissions";
 import { slugify } from "@/lib/validation";
 import type { Db } from "./client.server";
@@ -39,6 +41,19 @@ const IMAGE_ALT: Record<ImgKey, string> = {
   boardroom: "Boardroom concept with stone and oak",
   materials: "Material samples arranged for specification",
   furniture: "Sculptural lounge chair",
+  travertine: "Book-matched warm stone, close up",
+  limestone: "Fluted sandstone in low sun",
+  slate: "Dark grey veined stone, close up",
+  leather: "Tan saddle leather on an oak chair",
+  boucle: "Cream bouclé upholstery, close up",
+  alabaster: "Alabaster pendant glowing against plaster",
+  walnut: "Straight-grained walnut panelling",
+  linen: "Linen sheers with daylight behind",
+  jaali: "Pierced stone screen lit by evening sun",
+  lineLiving: "Line drawing of a double-height living room",
+  lineKitchen: "Line drawing of a kitchen with a stone island",
+  lineHeroVilla: "Line drawing of a low villa beside a pool",
+  lineWorkplace: "Line drawing of an open workplace",
 };
 
 /**
@@ -49,12 +64,11 @@ const LEAD_STATUSES = [
   { key: "new", label: "New", isDefault: true },
   { key: "contacted", label: "Contacted" },
   { key: "qualified", label: "Qualified" },
-  { key: "consultation_booked", label: "Consultation booked" },
-  { key: "consultation_held", label: "Consultation held" },
-  { key: "design_fee_paid", label: "Design fee paid" },
-  { key: "proposal_sent", label: "Proposal sent" },
+  { key: "consultation", label: "Consultation" },
+  { key: "site_visit", label: "Site visit" },
+  { key: "proposal", label: "Proposal" },
   { key: "negotiation", label: "Negotiation" },
-  { key: "won", label: "Won — booked", isClosed: true, isWon: true },
+  { key: "won", label: "Won", isClosed: true, isWon: true },
   { key: "lost", label: "Lost", isClosed: true },
 ];
 
@@ -332,10 +346,10 @@ export async function seed(
     log.push("articles (sample editorial)");
   }
 
-  // Keep the lead reference sequence ahead of any imported rows.
-  await db.execute(
-    sql`SELECT setval('lead_reference_seq', GREATEST((SELECT count(*) FROM leads), 1), (SELECT count(*) FROM leads) > 0)`,
-  );
+  if (await expand(db, { mediaId, materialCat, verticalId, now })) log.push("expansion content");
+
+  // The lead reference sequence is owned by migrations and never reset here: rewinding it
+  // would make the next enquiry reuse an existing VY-… reference.
 
   if (opts.adminEmail && opts.adminPassword && opts.hashPassword) {
     const [existing] = await db
@@ -354,4 +368,117 @@ export async function seed(
     }
   }
   return log;
+}
+
+/**
+ * Second content set. Runs once per database (recorded in site_content), so content that an
+ * editor later changes or deletes never comes back. Existing records are only completed where
+ * the new fields are still empty.
+ */
+const EXPANSION_KEY = "system.seed-expansion";
+async function expand(
+  db: Db,
+  ctx: {
+    mediaId: (k: ImgKey) => string;
+    materialCat: (label: string) => string | null;
+    verticalId: (slug: string) => string | null;
+    now: Date;
+  },
+) {
+  const [done] = await db.select().from(s.siteContent).where(eq(s.siteContent.key, EXPANSION_KEY));
+  if (done) return false;
+  const published = { publicationStatus: "published" as const, publishedAt: ctx.now };
+  await db.transaction(async (tx) => {
+    const projects = await tx.select().from(s.portfolioProjects);
+    for (const p of projects) {
+      const d = CONCEPT_DETAILS[p.slug];
+      if (!d || p.projectNature !== "concept" || p.deletedAt || p.caseStudy.concept) continue;
+      await tx
+        .update(s.portfolioProjects)
+        .set({
+          template: d.template,
+          propertyType: p.propertyType || d.propertyType,
+          designStyle: p.designStyle || d.designStyle,
+          caseStudy: {
+            ...EMPTY_CASE_STUDY,
+            concept: d.concept,
+            scope: d.scope,
+            challenges: d.challenges,
+            materialBoard: d.board.map((b) => ({
+              name: b.name,
+              use: b.use,
+              imageId: ctx.mediaId(b.image),
+            })),
+            comparisons: d.drawing
+              ? [
+                  {
+                    beforeId: ctx.mediaId(d.drawing.line),
+                    afterId: ctx.mediaId(d.drawing.image),
+                    beforeLabel: "Line study",
+                    afterLabel: "Visualisation",
+                    caption: "The line study is traced from the concept visualisation.",
+                  },
+                ]
+              : [],
+          },
+        })
+        .where(eq(s.portfolioProjects.id, p.id));
+    }
+
+    for (const m of await tx.select().from(s.materials)) {
+      const d = MATERIAL_DETAILS[m.slug];
+      if (!d || m.applications.length || m.properties.length || m.finishes.length) continue;
+      await tx.update(s.materials).set(d).where(eq(s.materials.id, m.id));
+    }
+    for (const [i, m] of NEW_MATERIALS.entries()) {
+      const [row] = await tx
+        .insert(s.materials)
+        .values({
+          slug: m.slug,
+          name: m.name,
+          categoryId: ctx.materialCat(m.category),
+          origin: m.origin,
+          description: m.note,
+          imageId: ctx.mediaId(m.img),
+          applications: m.applications,
+          properties: m.properties,
+          finishes: m.finishes,
+          availability: "on_request",
+          sortOrder: i + 1,
+          ...published,
+        })
+        .onConflictDoNothing({ target: s.materials.slug })
+        .returning();
+      const linked = projects.filter((p) => m.projects.includes(p.slug));
+      if (row && linked.length)
+        await tx
+          .insert(s.materialProjects)
+          .values(linked.map((p) => ({ materialId: row.id, projectId: p.id })));
+    }
+
+    await tx
+      .insert(s.landingPages)
+      .values(
+        LANDINGS.map((l, i) => ({
+          slug: l.slug,
+          title: l.title,
+          titleAccent: l.titleAccent,
+          city: l.city,
+          verticalId: l.vertical ? ctx.verticalId(l.vertical) : null,
+          intro: l.intro,
+          imageId: ctx.mediaId(l.img),
+          sections: l.sections,
+          faqs: l.faqs,
+          seoTitle: l.seoTitle,
+          seoDescription: l.seoDescription,
+          sortOrder: (i + 1) * 10,
+          ...published,
+        })),
+      )
+      .onConflictDoNothing({ target: s.landingPages.slug });
+    await tx
+      .insert(s.siteContent)
+      .values({ key: EXPANSION_KEY, value: { appliedAt: ctx.now.toISOString() } });
+  });
+  return true;
 }

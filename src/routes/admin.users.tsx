@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   adminCreateUser,
   adminIssueReset,
+  adminResetMfa,
   adminRoles,
   adminUpdateUser,
   adminUsers,
@@ -45,7 +46,16 @@ function Users() {
   const issue = useMutation({
     mutationFn: (u: U) =>
       adminIssueReset({ data: { id: u.id } }).then((r) => ({ ...r, name: u.name })),
-    onSuccess: (r) => setResetLink({ url: r.url, name: r.name }),
+    onSuccess: (r) =>
+      setResetLink({ url: new URL(r.url, window.location.origin).href, name: r.name }),
+    onError: (e) => toast.error(decodeError(e).message),
+  });
+  const mfa = useMutation({
+    mutationFn: (u: U) => adminResetMfa({ data: { id: u.id } }),
+    onSuccess: () => {
+      toast.success("Two-step verification reset. They can sign in with their password.");
+      void qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
     onError: (e) => toast.error(decodeError(e).message),
   });
   return (
@@ -65,7 +75,7 @@ function Users() {
         <Card title={`Password reset link for ${resetLink.name}`} className="mb-6">
           <p className="text-sm text-muted-foreground">
             Share this single-use link with the user through a trusted channel. It expires in 60
-            minutes. Email delivery is not configured yet.
+            minutes.
           </p>
           <div className="mt-3 flex gap-2">
             <input
@@ -113,7 +123,7 @@ function Users() {
       {users.isLoading && <Loading />}
       {users.error && <ErrorNote error={users.error} />}
       {users.data && (
-        <Table head={["Name", "Email", "Role", "Status", "Last sign-in", ""]}>
+        <Table head={["Name", "Email", "Role", "Status", "Two-step", "Last sign-in", ""]}>
           {users.data.map((u) => (
             <tr key={u.id}>
               <td className="px-4 py-3 font-medium">
@@ -129,6 +139,7 @@ function Users() {
                   {u.isActive ? "Active" : "Deactivated"}
                 </Badge>
               </td>
+              <td className="px-4 py-3 text-xs">{u.mfaEnabled ? "On" : "Off"}</td>
               <td className="px-4 py-3 text-xs text-muted-foreground">
                 {fmtDate(u.lastLoginAt, true)}
               </td>
@@ -136,6 +147,19 @@ function Users() {
                 {can("users.manage") && (
                   <Button variant="secondary" onClick={() => setEditing(u)}>
                     Edit
+                  </Button>
+                )}
+                {can("users.manage") && u.id !== me.id && u.mfaEnabled && (
+                  <Button
+                    variant="ghost"
+                    loading={mfa.isPending && mfa.variables?.id === u.id}
+                    onClick={() =>
+                      window.confirm(
+                        `Turn off two-step verification for ${u.name}? Do this only if you have confirmed it is really them asking.`,
+                      ) && mfa.mutate(u)
+                    }
+                  >
+                    Reset two-step
                   </Button>
                 )}
                 {can("users.manage") && u.id !== me.id && (

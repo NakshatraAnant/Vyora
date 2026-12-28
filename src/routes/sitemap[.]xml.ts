@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "@/server/env.server";
 import { log } from "@/server/lib/logger.server";
+import { getBlocks } from "@/server/modules/content.service.server";
+import { publicLandings } from "@/server/modules/landing.service.server";
+import { publicMaterials } from "@/server/modules/materials.service.server";
 import { publicArticles } from "@/server/modules/insights.service.server";
 import { publicProjects } from "@/server/modules/portfolio.service.server";
 
@@ -14,9 +17,16 @@ const STATIC = [
   "/projects",
   "/materials",
   "/insights",
+  "/philosophy",
+  "/process",
+  "/faqs",
+  "/inspiration",
+  "/brief",
+  "/estimate",
+  "/consultation",
+  "/partners",
+  "/locations",
   "/contact",
-  "/privacy",
-  "/terms",
 ];
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -28,8 +38,26 @@ export const Route = createFileRoute("/sitemap.xml")({
         const base = env().SITE_URL;
         let dynamic: { loc: string; lastmod?: string | null }[] = [];
         try {
-          const [projects, articles] = await Promise.all([publicProjects(), publicArticles()]);
+          const [projects, articles, materials, places, legal] = await Promise.all([
+            publicProjects(),
+            publicArticles(),
+            publicMaterials(),
+            publicLandings(),
+            getBlocks([
+              "page.privacy",
+              "page.terms",
+              "page.service-scope",
+              "page.cancellation",
+              "page.disclosures",
+            ]),
+          ]);
           dynamic = [
+            ...materials.map((m) => ({ loc: `/materials/${m.slug}` })),
+            ...places.map((l) => ({ loc: `/locations/${l.slug}` })),
+            // Legal drafts are noindex until approved, so they are not listed either.
+            ...Object.entries(legal)
+              .filter(([, b]) => b.approved)
+              .map(([k]) => ({ loc: k.replace("page.", "/") })),
             ...projects.map((p) => ({ loc: `/projects/${p.slug}` })),
             ...articles.map((a) => ({ loc: `/insights/${a.slug}`, lastmod: a.publishedAt })),
           ];

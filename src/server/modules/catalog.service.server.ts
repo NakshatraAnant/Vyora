@@ -9,7 +9,7 @@ import type { Actor } from "../auth/types";
 import { audit } from "../lib/audit.server";
 import { assertPublishAllowed } from "../auth/policy";
 import { AppError, isUniqueViolation } from "../lib/errors";
-import { FALLBACK_IMAGE, imagesById, publiclyVisible } from "./common.server";
+import { FALLBACK_IMAGE, imagesById, publiclyVisible, releaseSlug } from "./common.server";
 
 export type PublicVertical = {
   slug: string;
@@ -235,7 +235,7 @@ export async function saveService(actor: Actor, input: z.output<typeof serviceIn
 export async function deleteService(actor: Actor, id: string) {
   const [row] = await db()
     .update(services)
-    .set({ deletedAt: new Date(), publicationStatus: "archived" })
+    .set({ deletedAt: new Date(), slug: releaseSlug(services.slug), publicationStatus: "archived" })
     .where(and(eq(services.id, id), isNull(services.deletedAt)))
     .returning();
   if (!row) throw new AppError("NOT_FOUND", "Service not found.");

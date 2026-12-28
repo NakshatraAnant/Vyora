@@ -3,8 +3,9 @@ import { motion, useScroll } from "framer-motion";
 import { getArticleDetail } from "@/functions/public";
 import { imageSrc } from "@/lib/media";
 import { breadcrumbJsonLd, seoHead, siteUrlFrom } from "@/lib/seo";
+import { Img } from "@/components/site/Img";
+import { NotFound } from "@/components/site/NotFound";
 import { Reveal } from "@/components/site/Reveal";
-import { TextLink } from "@/components/site/Primitives";
 import { Markdown, parseMarkdown } from "@/components/site/Markdown";
 
 export const Route = createFileRoute("/insights/$slug")({
@@ -49,12 +50,7 @@ export const Route = createFileRoute("/insights/$slug")({
     return head;
   },
   notFoundComponent: () => (
-    <div className="container-lux py-48 text-center">
-      <h1 className="text-5xl">Article not found</h1>
-      <div className="mt-8">
-        <TextLink to="/insights">Back to the journal</TextLink>
-      </div>
-    </div>
+    <NotFound title="We can't find that article." to="/insights" label="Back to the journal" />
   ),
   errorComponent: () => (
     <div className="container-lux py-48 text-center">
@@ -76,10 +72,10 @@ function Article() {
         aria-hidden
       />
       <header className="relative min-h-[80svh] overflow-hidden bg-ink text-ivory">
-        <img
+        <Img
           src={imageSrc(a.image.ref)}
           alt=""
-          fetchPriority="high"
+          priority
           className="absolute inset-0 h-full w-full object-cover opacity-55"
         />
         <div className="scrim absolute inset-0" aria-hidden />
@@ -129,10 +125,10 @@ function Article() {
                   className="group block"
                 >
                   <div className="aspect-[4/3] overflow-hidden">
-                    <img
+                    <Img
                       src={imageSrc(r.image.ref)}
                       alt=""
-                      loading="lazy"
+                      sizes="(min-width: 48rem) 30vw, 100vw"
                       className="h-full w-full object-cover transition-transform duration-[1600ms] group-hover:scale-105"
                     />
                   </div>

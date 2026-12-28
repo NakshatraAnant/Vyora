@@ -12,11 +12,13 @@ export const Route = createFileRoute("/terms")({
       description: loaderData?.seoDescription ?? "",
       path: "/terms",
       matches,
+      noindex: !loaderData?.approved,
     }),
   errorComponent: PageError,
   component: Page,
 });
 
 function Page() {
-  return <LegalPage title="Terms & Conditions" body={Route.useLoaderData().body} />;
+  const d = Route.useLoaderData();
+  return <LegalPage title="Terms & Conditions" body={d.body} approved={d.approved} />;
 }

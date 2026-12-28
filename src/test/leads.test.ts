@@ -66,8 +66,7 @@ describe("public enquiry intake", () => {
     expect(r).toMatchObject({ ok: false, fieldErrors: { budget: expect.any(String) } });
   });
 
-  it("silently drops honeypot and too-fast submissions", async () => {
-    const before = (await t.db.select().from(schema.leads)).length;
+  it("keeps honeypot and too-fast submissions as suspected spam without alerting anyone", async () => {
     expect(
       (
         await submitEnquiry(validEnquiry({ website: "http://spam", email: "bot@example.test" }), {
@@ -82,7 +81,14 @@ describe("public enquiry intake", () => {
         })
       ).ok,
     ).toBe(true);
-    expect((await t.db.select().from(schema.leads)).length).toBe(before);
+    const bots = (await t.db.select().from(schema.leads)).filter((l) => l.email.startsWith("bot"));
+    expect(bots.map((l) => l.isSpam)).toEqual([true, true]);
+    const queued = await t.db.select().from(schema.outbox);
+    expect(queued.some((m) => bots.some((b) => b.id === m.leadId))).toBe(false);
+    const admin = await makeActor(t.db, "admin", "spam-view@vyora.test");
+    expect((await listLeads(admin, {})).items.some((l) => l.email.startsWith("bot"))).toBe(false);
+    expect((await listLeads(admin, { spam: true })).total).toBe(2);
+    expect((await leadStats(admin)).spamToCheck).toBe(2);
   });
 
   it("flags (but never merges) a repeat enquiry with the same phone", async () => {
@@ -94,19 +100,19 @@ describe("public enquiry intake", () => {
     const rows = await t.db.select().from(schema.leads);
     const dup = rows.find((l) => l.email === "other@example.test")!;
     expect(dup.possibleDuplicateOfId).not.toBeNull();
-    expect(rows.filter((l) => l.phoneNormalized === "9876543210").length).toBe(2);
+    expect(rows.filter((l) => l.phoneNormalized === "9876543210" && !l.isSpam).length).toBe(2);
   });
 
   it("rate-limits repeated submissions from one IP", async () => {
     const results = [];
-    for (let i = 0; i < 7; i++)
+    for (let i = 0; i < 32; i++)
       results.push(
         await submitEnquiry(validEnquiry({ email: `burst${i}@example.test` }), {
           ipHash: "ip-burst",
         }),
       );
-    expect(results.slice(0, 5).every((r) => r.ok)).toBe(true);
-    expect(results[6]!.ok).toBe(false);
+    expect(results.slice(0, 30).every((r) => r.ok)).toBe(true);
+    expect(results[31]!.ok).toBe(false);
   });
 });
 

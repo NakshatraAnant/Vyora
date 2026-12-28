@@ -9,7 +9,10 @@ import {
   adminTerms,
 } from "@/functions/admin-content";
 import { adminVerticals } from "@/functions/admin-content";
-import type { ProjectForm } from "@/lib/schemas";
+import { EMPTY_CASE_STUDY } from "@/lib/case-study";
+import { projectInput, type ProjectForm } from "@/lib/schemas";
+import { CaseStudyEditor } from "@/components/admin/CaseStudyEditor";
+import { HistoryCard } from "@/components/admin/HistoryCard";
 import { GalleryField, MediaIdField } from "@/components/admin/MediaPicker";
 import {
   PublicationCard,
@@ -50,6 +53,8 @@ const EMPTY: Form = {
   projectNature: "concept",
   coverId: null,
   galleryIds: [],
+  template: "residential",
+  caseStudy: EMPTY_CASE_STUDY,
   isFeatured: false,
   publicationStatus: "draft",
   sortOrder: 100,
@@ -93,6 +98,8 @@ function ProjectEditor() {
       projectNature: p.projectNature,
       coverId: p.coverId,
       galleryIds: p.galleryIds,
+      template: p.template,
+      caseStudy: { ...EMPTY_CASE_STUDY, ...p.caseStudy },
       isFeatured: p.isFeatured,
       publicationStatus: p.publicationStatus,
       sortOrder: p.sortOrder,
@@ -111,6 +118,7 @@ function ProjectEditor() {
       ["admin", "projects"],
       ["admin", "project", id],
       ["admin", "dashboard"],
+      ["admin", "revisions", "project", id],
     ],
     isNew,
     label: "Project",
@@ -136,6 +144,16 @@ function ProjectEditor() {
         title={isNew ? "New project" : f.title || "Project"}
         actions={
           <>
+            {!isNew && (
+              <a
+                href={`/admin/preview/project/${id}`}
+                target="_blank"
+                rel="noopener"
+                className="text-xs underline"
+              >
+                Preview saved version
+              </a>
+            )}
             {original === "published" && (
               <a
                 href={`/projects/${f.slug}`}
@@ -184,6 +202,19 @@ function ProjectEditor() {
                   { value: "completed", label: "Real project — completed" },
                 ]}
                 help="Only use the real-project options for verified client work you have permission to show."
+              />
+              <SelectInput
+                label="Page layout"
+                value={f.template}
+                onChange={set("template")}
+                options={[
+                  { value: "residential", label: "Residential" },
+                  { value: "villa", label: "Villa: large images first" },
+                  { value: "apartment", label: "Apartment: plans first" },
+                  { value: "workplace", label: "Workplace: problems and answers first" },
+                  { value: "commercial", label: "Commercial" },
+                  { value: "bespoke", label: "Bespoke: materials first" },
+                ]}
               />
               <SelectInput
                 label="Category"
@@ -247,6 +278,12 @@ function ProjectEditor() {
               <GalleryField label="Gallery" value={f.galleryIds} onChange={set("galleryIds")} />
             </div>
           </Card>
+          <CaseStudyEditor
+            value={f.caseStudy}
+            onChange={set("caseStudy")}
+            concept={f.projectNature === "concept"}
+            errors={e}
+          />
         </div>
         <div className="space-y-6">
           <PublicationCard
@@ -271,6 +308,17 @@ function ProjectEditor() {
             onDescription={set("seoDescription")}
             fallbackTitle={f.title}
           />
+          {!isNew && (
+            <HistoryCard
+              type="project"
+              id={id}
+              disabled={readOnly}
+              onRestore={(s) => {
+                const p = projectInput.safeParse(s);
+                if (p.success) setF({ ...p.data, id });
+              }}
+            />
+          )}
           {!isNew && !readOnly && (
             <Button
               variant="danger"

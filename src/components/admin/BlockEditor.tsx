@@ -3,14 +3,23 @@ import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import type { FieldSpec } from "@/content/fields";
 import type { Json } from "@/lib/validation";
 import { MediaRefField } from "./MediaPicker";
-import { Button, IconBtn, ListInput, swap, TextInput } from "./ui";
+import { Button, IconBtn, ListInput, swap, TextInput, Toggle } from "./ui";
 
 type Obj = Record<string, Json>;
 
 function emptyFor(fields: FieldSpec[]): Obj {
   const o: Obj = {};
   for (const f of fields)
-    o[f.key] = f.type === "list" || f.type === "items" ? [] : f.type === "image" ? "living" : "";
+    o[f.key] =
+      f.type === "list" || f.type === "items"
+        ? []
+        : f.type === "image"
+          ? "living"
+          : f.type === "number"
+            ? f.min
+            : f.type === "boolean"
+              ? false
+              : "";
   return o;
 }
 
@@ -56,6 +65,28 @@ export function BlockFields({
                 value={typeof v === "string" ? v : ""}
                 onChange={(x) => set(f.key, x)}
                 help={f.help}
+              />
+            );
+          case "number":
+            return (
+              <TextInput
+                key={f.key}
+                label={f.label}
+                type="number"
+                value={typeof v === "number" ? String(v) : ""}
+                onChange={(x) => set(f.key, x === "" ? null : Number(x))}
+                help={f.help}
+                error={err}
+              />
+            );
+          case "boolean":
+            return (
+              <Toggle
+                key={f.key}
+                label={f.label}
+                checked={v === true}
+                onChange={(x) => set(f.key, x)}
+                {...(f.help ? { help: f.help } : {})}
               />
             );
           case "list":

@@ -26,8 +26,9 @@ firm of registered architects.
 - The enquiry form now requires explicit consent (checkbox linking to the Privacy
   Policy) and records the consent time — **wording needs legal review**
   (editable under Pages & settings → Start a Project).
-- Privacy Policy and Terms are placeholders (editable under Pages & settings).
-  Both must be drafted by counsel before launch: purposes, retention, grievance
+- Privacy, Terms, Service scope, Cancellation and refunds, and Disclosures are editable under
+  Pages & settings. Each carries an "approved" switch: until it is on, the page shows a draft
+  notice, is hidden from search engines and left out of the sitemap. All five must be drafted by counsel before launch: purposes, retention, grievance
   officer, data-principal rights, processors (hosting, DB, email).
 - Retention period for enquiries is not yet defined.
 

@@ -5,12 +5,21 @@ import type { ImageDto } from "@/lib/media";
 import { projectInput, termInput } from "@/lib/schemas";
 import type { Paged } from "@/lib/validation";
 import { db } from "../db/client.server";
-import { portfolioProjectMedia, portfolioProjects, taxonomyTerms, verticals } from "../db/schema";
+import {
+  portfolioProjectMedia,
+  portfolioProjects,
+  PROJECT_TEMPLATES,
+  taxonomyTerms,
+  verticals,
+} from "../db/schema";
+import { caseStudyMediaIds, caseStudySchema } from "@/lib/case-study";
+import { recordRevision } from "./revisions.service.server";
 import type { Actor } from "../auth/types";
 import { audit } from "../lib/audit.server";
 import { assertPublishAllowed } from "../auth/policy";
-import { AppError, isUniqueViolation } from "../lib/errors";
-import { FALLBACK_IMAGE, imagesById, publiclyVisible } from "./common.server";
+import { AppError, forbidden, isUniqueViolation } from "../lib/errors";
+import { hasPermission } from "@/lib/permissions";
+import { FALLBACK_IMAGE, imagesById, publiclyVisible, releaseSlug } from "./common.server";
 import { statusChange } from "./catalog.service.server";
 
 export type ProjectNature = "concept" | "in_progress" | "completed";
@@ -25,7 +34,31 @@ export type PublicProjectCard = {
   image: ImageDto;
 };
 
+export type ProjectTemplate = (typeof PROJECT_TEMPLATES)[number];
+export type PublicCaseStudy = {
+  city: string;
+  duration: string;
+  budgetBand: string;
+  scope: string[];
+  concept: string;
+  challenges: { challenge: string; solution: string }[];
+  phases: { title: string; when: string; body: string }[];
+  comparisons: {
+    before: ImageDto;
+    after: ImageDto;
+    beforeLabel: string;
+    afterLabel: string;
+    caption: string;
+  }[];
+  floorPlans: ImageDto[];
+  materialBoard: { name: string; use: string; image: ImageDto | null }[];
+  videoUrl: string;
+};
+
 export type PublicProject = PublicProjectCard & {
+  template: ProjectTemplate;
+  caseStudy: PublicCaseStudy;
+  related: PublicProjectCard[];
   narrative: string[];
   palette: string[];
   propertyType: string;
@@ -48,11 +81,24 @@ export async function listTerms(
     .orderBy(asc(taxonomyTerms.sortOrder), asc(taxonomyTerms.label));
 }
 
+/** Each taxonomy is owned by the module that uses it. */
+const TERM_PERMISSION = {
+  project_category: "portfolio.write",
+  article_category: "insights.write",
+  material_category: "materials.write",
+} as const;
+
 export async function saveTerm(actor: Actor, input: z.output<typeof termInput>) {
   const { id, ...data } = input;
+  if (!hasPermission(actor.permissions, TERM_PERMISSION[data.taxonomy])) throw forbidden();
   try {
     const [row] = id
-      ? await db().update(taxonomyTerms).set(data).where(eq(taxonomyTerms.id, id)).returning()
+      ? await db()
+          .update(taxonomyTerms)
+          .set(data)
+          // Scoped to the taxonomy so an id from another taxonomy cannot be edited through this one.
+          .where(and(eq(taxonomyTerms.id, id), eq(taxonomyTerms.taxonomy, data.taxonomy)))
+          .returning()
       : await db().insert(taxonomyTerms).values(data).returning();
     if (!row) throw new AppError("NOT_FOUND", "Category not found.");
     await audit(actor, {
@@ -130,14 +176,25 @@ export async function publicProject(slug: string): Promise<PublicProject | null>
     .from(portfolioProjects)
     .where(and(eq(portfolioProjects.slug, slug), publiclyVisible(portfolioProjects)))
     .limit(1);
-  if (!row) return null;
+  return row ? projectView(row) : null;
+}
+
+/** Draft preview for editors: same view as the public page, whatever the status. */
+export async function previewProject(id: string): Promise<PublicProject> {
+  const { galleryIds: _g, ...row } = await adminGetProject(id);
+  return projectView(row);
+}
+
+async function projectView(row: typeof portfolioProjects.$inferSelect): Promise<PublicProject> {
   const [card] = await cardsFor([row]);
   const gallery = await db()
     .select({ mediaId: portfolioProjectMedia.mediaId })
     .from(portfolioProjectMedia)
     .where(eq(portfolioProjectMedia.projectId, row.id))
     .orderBy(asc(portfolioProjectMedia.sortOrder));
-  const gImgs = await imagesById(gallery.map((g) => g.mediaId));
+  const cs = caseStudySchema.parse(row.caseStudy ?? {});
+  const gImgs = await imagesById([...gallery.map((g) => g.mediaId), ...caseStudyMediaIds(cs)]);
+  const image = (id: string | null) => (id ? (gImgs.get(id) ?? null) : null);
   const [vertical] = row.verticalId
     ? await db()
         .select({ name: verticals.name })
@@ -148,8 +205,47 @@ export async function publicProject(slug: string): Promise<PublicProject | null>
   const all = await publicProjects();
   const idx = all.findIndex((p) => p.slug === row.slug);
   const nextCard = all.length > 1 ? all[(idx + 1) % all.length] : undefined;
+  const others = all.filter((p) => p.slug !== row.slug && p.slug !== nextCard?.slug);
+  const related = [
+    ...others.filter((p) => p.category === card!.category),
+    ...others.filter((p) => p.category !== card!.category),
+  ].slice(0, 2);
   return {
     ...card!,
+    template: row.template,
+    related,
+    caseStudy: {
+      city: cs.city,
+      duration: cs.duration,
+      // Budgets are a client's private information until they agree to share them.
+      budgetBand: cs.budgetAuthorised ? cs.budgetBand : "",
+      scope: cs.scope,
+      concept: cs.concept,
+      challenges: cs.challenges,
+      phases: cs.phases,
+      comparisons: cs.comparisons.flatMap((c) => {
+        const before = image(c.beforeId);
+        const after = image(c.afterId);
+        return before && after
+          ? [
+              {
+                before,
+                after,
+                beforeLabel: c.beforeLabel || "Before",
+                afterLabel: c.afterLabel || "After",
+                caption: c.caption,
+              },
+            ]
+          : [];
+      }),
+      floorPlans: cs.floorPlanIds.map(image).filter((x): x is ImageDto => !!x),
+      materialBoard: cs.materialBoard.map((m) => ({
+        name: m.name,
+        use: m.use,
+        image: image(m.imageId),
+      })),
+      videoUrl: cs.videoUrl,
+    },
     narrative: row.narrative,
     palette: row.palette,
     propertyType: row.propertyType,
@@ -255,6 +351,13 @@ export async function saveProject(actor: Actor, input: z.output<typeof projectIn
           .where(and(eq(portfolioProjects.id, id), isNull(portfolioProjects.deletedAt)));
         if (!prev) throw new AppError("NOT_FOUND", "Project not found.");
         assertPublishAllowed(actor, prev.publicationStatus, data.publicationStatus);
+        const g = await tx
+          .select({ id: portfolioProjectMedia.mediaId })
+          .from(portfolioProjectMedia)
+          .where(eq(portfolioProjectMedia.projectId, id))
+          .orderBy(asc(portfolioProjectMedia.sortOrder));
+        const snapshot = { ...prev, galleryIds: g.map((x) => x.id) };
+        await recordRevision(actor, "project", id, snapshot, tx);
         [row] = (await tx
           .update(portfolioProjects)
           .set({
@@ -318,7 +421,12 @@ export async function saveProject(actor: Actor, input: z.output<typeof projectIn
 export async function deleteProject(actor: Actor, id: string) {
   const [row] = await db()
     .update(portfolioProjects)
-    .set({ deletedAt: new Date(), publicationStatus: "archived", updatedAt: new Date() })
+    .set({
+      deletedAt: new Date(),
+      slug: releaseSlug(portfolioProjects.slug),
+      publicationStatus: "archived",
+      updatedAt: new Date(),
+    })
     .where(and(eq(portfolioProjects.id, id), isNull(portfolioProjects.deletedAt)))
     .returning();
   if (!row) throw new AppError("NOT_FOUND", "Project not found.");

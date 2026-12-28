@@ -28,6 +28,8 @@ export const Route = createFileRoute("/workplace")({
 
 function Workplace() {
   const c = Route.useLoaderData();
+  // Several settings may share a picture; show each picture once.
+  const views = [...new Set(c.settings.map((s) => s.image))].slice(0, 4);
   return (
     <>
       <PageHero
@@ -51,30 +53,40 @@ function Workplace() {
       </PageHero>
       <section className="container-lux py-28 md:py-40">
         <SectionHeading eyebrow="The Proposition" title={c.propositionTitle} />
-        <div className="mt-16 grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
-          {c.pillars.map((p, i) => (
-            <Reveal key={p.title} delay={i * 0.05} className="bg-background p-8">
-              <p className="eyebrow text-bronze">0{i + 1}</p>
-              <h3 className="mt-6 text-2xl">{p.title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{p.body}</p>
-            </Reveal>
+        <dl className="mt-14 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {c.pillars.map((p) => (
+            <div key={p.title} className="border-t border-foreground/30 pt-5">
+              <dt className="font-serif text-2xl leading-snug">{p.title}</dt>
+              <dd className="mt-3 leading-relaxed text-muted-foreground">{p.body}</dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </section>
       <section className="bg-muted py-28 md:py-40">
-        <div className="container-lux">
-          <SectionHeading
-            eyebrow="Settings"
-            title="Every space a workplace needs."
-            intro="Concept visualisations."
-          />
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {c.settings.map((s, i) => (
-              <Reveal key={`${i}-${s.title}`} delay={(i % 3) * 0.06}>
-                <RevealImage src={imageSrc(s.image)} alt={s.title} className="aspect-[4/3]" />
-                <p className="mt-4 font-serif text-2xl">{s.title}</p>
-              </Reveal>
+        <div className="container-lux grid gap-14 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <SectionHeading title="Every space a workplace needs." />
+            <ul className="mt-10 border-t border-foreground/30">
+              {c.settings.map((s, i) => (
+                <li
+                  key={`${i}-${s.title}`}
+                  className="border-b border-border py-4 font-serif text-2xl"
+                >
+                  {s.title}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-6 lg:col-span-7">
+            {views.map((v, i) => (
+              <RevealImage
+                key={v}
+                src={imageSrc(v)}
+                alt={`Workplace concept visualisation ${i + 1}`}
+                className={i % 2 ? "ml-auto aspect-[4/3] w-4/5" : "aspect-[3/2]"}
+              />
             ))}
+            <p className="text-sm text-muted-foreground">Concept visualisations.</p>
           </div>
         </div>
       </section>
@@ -84,7 +96,11 @@ function Workplace() {
           <h2 className="mt-6 text-4xl md:text-6xl">{c.growthTitle}</h2>
           <p className="mt-6 max-w-md leading-relaxed text-muted-foreground">{c.growthBody}</p>
         </Reveal>
-        <RevealImage src={img.facade} alt="Office building facade" className="aspect-[4/5]" />
+        <RevealImage
+          src={img.facade}
+          alt="Office building facade, concept visualisation"
+          className="aspect-[4/5]"
+        />
       </section>
       <section className="bg-ink py-28 text-ivory md:py-36">
         <Reveal className="container-lux flex flex-col items-start justify-between gap-10 md:flex-row md:items-end">

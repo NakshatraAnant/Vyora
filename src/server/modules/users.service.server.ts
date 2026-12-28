@@ -114,6 +114,7 @@ export async function listUsers() {
       name: users.name,
       isActive: users.isActive,
       lastLoginAt: users.lastLoginAt,
+      mfaEnabledAt: users.mfaEnabledAt,
       createdAt: users.createdAt,
       roleId: roles.id,
       roleKey: roles.key,
@@ -122,8 +123,9 @@ export async function listUsers() {
     .from(users)
     .innerJoin(roles, eq(roles.id, users.roleId))
     .orderBy(asc(users.name));
-  return rows.map((r) => ({
+  return rows.map(({ mfaEnabledAt, ...r }) => ({
     ...r,
+    mfaEnabled: !!mfaEnabledAt,
     lastLoginAt: r.lastLoginAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
   }));

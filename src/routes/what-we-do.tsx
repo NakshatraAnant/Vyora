@@ -47,7 +47,7 @@ function WhatWeDo() {
         aria-label="Services"
         className="sticky top-20 z-30 border-b border-border bg-background/90 backdrop-blur-md"
       >
-        <div className="container-lux flex gap-6 overflow-x-auto py-4 text-xs uppercase tracking-[0.18em] [scrollbar-width:none]">
+        <div className="container-lux flex gap-6 overflow-x-auto py-4 text-sm [scrollbar-width:none]">
           {services.map((s) => (
             <a
               key={s.slug}

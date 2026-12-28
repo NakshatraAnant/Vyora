@@ -6,7 +6,7 @@ export default defineConfig({
   schema: "./src/server/db/schema.ts",
   out: "./db/migrations",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgres://postgres@127.0.0.1:54329/postgres",
+    url: process.env["DATABASE_URL"] ?? "postgres://postgres@127.0.0.1:54329/postgres",
   },
   strict: true,
   verbose: true,

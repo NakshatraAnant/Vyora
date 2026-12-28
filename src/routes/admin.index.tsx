@@ -10,21 +10,29 @@ function Stat({
   label,
   value,
   to,
+  search,
   hint,
 }: {
   label: string;
   value: string | number;
   to?: string;
+  search?: Record<string, unknown>;
   hint?: string;
 }) {
   const body = (
     <div className="rounded-sm border border-border bg-card p-5 transition-colors hover:border-bronze">
-      <p className="text-[0.65rem] uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-3 font-serif text-4xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
-  return to ? <Link to={to as "/admin"}>{body}</Link> : body;
+  return to ? (
+    <Link to={to as "/admin"} search={(search ?? {}) as never}>
+      {body}
+    </Link>
+  ) : (
+    body
+  );
 }
 
 function Dashboard() {
@@ -42,22 +50,44 @@ function Dashboard() {
         <div className="space-y-8">
           {q.data.leads && (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Stat
+                  label="Unread"
+                  value={q.data.leads.unread}
+                  to="/admin/leads"
+                  search={{ unread: true }}
+                />
+                <Stat
+                  label="Waiting too long for a reply"
+                  value={q.data.leads.lateResponses}
+                  to="/admin/leads"
+                  search={{ late: true }}
+                />
                 <Stat label="New this week" value={q.data.leads.newThisWeek} to="/admin/leads" />
                 <Stat
                   label="Open, unassigned"
                   value={q.data.leads.unassignedOpen}
                   to="/admin/leads"
+                  search={{ assigned: "unassigned", open: true }}
                 />
                 <Stat
                   label="Overdue follow-ups"
                   value={q.data.leads.overdueFollowUps}
                   to="/admin/leads"
+                  search={{ followUp: "overdue", open: true }}
                 />
                 <Stat
                   label="Possible duplicates"
                   value={q.data.leads.possibleDuplicates}
                   to="/admin/leads"
+                  search={{ duplicates: true }}
+                />
+                <Stat
+                  label="Suspected spam to check"
+                  value={q.data.leads.spamToCheck}
+                  to="/admin/leads"
+                  search={{ spam: true, unread: true }}
+                  hint="Kept, but nobody was alerted"
                 />
                 <Stat
                   label="Median first response"
@@ -97,6 +127,21 @@ function Dashboard() {
                       : `${Math.round(q.data.leads.winRate * 100)}%`}
                     . Counts are enquiries, not revenue or bookings value.
                   </p>
+                  {q.data.leads.byCity.length > 0 && (
+                    <>
+                      <h3 className="mt-6 border-t border-border pt-4 font-sans text-sm font-medium">
+                        By city
+                      </h3>
+                      <ul className="mt-2 space-y-1 text-sm">
+                        {q.data.leads.byCity.map((c) => (
+                          <li key={c.city} className="flex justify-between">
+                            <span>{c.city}</span>
+                            <span className="tabular-nums text-muted-foreground">{c.count}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </Card>
                 <Card
                   title="Latest enquiries"

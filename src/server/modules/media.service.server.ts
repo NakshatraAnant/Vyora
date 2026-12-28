@@ -5,6 +5,7 @@ import { db, rowsOf } from "../db/client.server";
 import {
   articles,
   authors,
+  landingPages,
   materials,
   media,
   portfolioProjectMedia,
@@ -182,7 +183,7 @@ export async function updateMedia(
 /** Where is this media used? Deletion is blocked while any reference remains. */
 export async function mediaUsage(id: string): Promise<string[]> {
   const ref = `media:${id}`;
-  const [v, s, p, g, m, au, ar, sc] = await Promise.all([
+  const [v, s, p, g, m, au, ar, sc, cs, lp] = await Promise.all([
     db().select({ n: verticals.name }).from(verticals).where(eq(verticals.imageId, id)),
     db()
       .select({ n: services.title })
@@ -196,7 +197,7 @@ export async function mediaUsage(id: string): Promise<string[]> {
       .select({ n: portfolioProjects.title })
       .from(portfolioProjectMedia)
       .innerJoin(portfolioProjects, eq(portfolioProjects.id, portfolioProjectMedia.projectId))
-      .where(eq(portfolioProjectMedia.mediaId, id)),
+      .where(and(eq(portfolioProjectMedia.mediaId, id), isNull(portfolioProjects.deletedAt))),
     db()
       .select({ n: materials.name })
       .from(materials)
@@ -209,6 +210,19 @@ export async function mediaUsage(id: string): Promise<string[]> {
     db().execute(
       sql`SELECT key AS n FROM ${siteContent} WHERE value::text LIKE ${"%" + ref + "%"}`,
     ),
+    db()
+      .select({ n: portfolioProjects.title })
+      .from(portfolioProjects)
+      .where(
+        and(
+          isNull(portfolioProjects.deletedAt),
+          sql`${portfolioProjects.caseStudy}::text LIKE ${"%" + id + "%"}`,
+        ),
+      ),
+    db()
+      .select({ n: landingPages.title })
+      .from(landingPages)
+      .where(and(eq(landingPages.imageId, id), isNull(landingPages.deletedAt))),
   ]);
   return [
     ...v.map((x) => `Vertical: ${x.n}`),
@@ -218,6 +232,8 @@ export async function mediaUsage(id: string): Promise<string[]> {
     ...m.map((x) => `Material: ${x.n}`),
     ...au.map((x) => `Author: ${x.n}`),
     ...ar.map((x) => `Article: ${x.n}`),
+    ...cs.map((x) => `Case study: ${x.n}`),
+    ...lp.map((x) => `Landing page: ${x.n}`),
     ...rowsOf<{ n: string }>(sc).map((x) => `Content block: ${x.n}`),
   ];
 }

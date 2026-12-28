@@ -1,10 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, Plus, Settings2 } from "lucide-react";
+import { AlertTriangle, Download, Plus, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { adminCreateLead, adminLeadMeta, adminLeads } from "@/functions/admin-ops";
+import {
+  adminCreateLead,
+  adminExportLeads,
+  adminLeadMeta,
+  adminLeads,
+} from "@/functions/admin-ops";
 import { decodeError } from "@/lib/client-errors";
+import { ENQUIRY_KINDS, KIND_LABEL, type EnquiryKind } from "@/lib/enquiry";
 import {
   Badge,
   Button,
@@ -20,6 +26,7 @@ import {
   Table,
   TextInput,
 } from "@/components/admin/ui";
+import { ReplyDue } from "@/components/admin/lead-bits";
 import { useCan } from "@/components/admin/session";
 
 type Search = {
@@ -31,8 +38,14 @@ type Search = {
   followUp?: "overdue" | "today" | "upcoming";
   duplicates?: boolean;
   open?: boolean;
-  sort?: "newest" | "oldest" | "follow_up";
+  unread?: boolean;
+  late?: boolean;
+  spam?: boolean;
+  kind?: EnquiryKind;
+  city?: string;
+  sort?: "newest" | "oldest" | "follow_up" | "qualification";
 };
+const FLAGS = ["duplicates", "open", "unread", "late", "spam"] as const;
 
 export const Route = createFileRoute("/admin/leads/")({
   validateSearch: (s: Record<string, unknown>): Search => {
@@ -41,7 +54,7 @@ export const Route = createFileRoute("/admin/leads/")({
       typeof s[k] === "string" && (s[k] as string).length < 120 ? (s[k] as string) : undefined;
     const page = Number(s["page"]);
     if (page > 1) out.page = Math.floor(page);
-    for (const k of ["q", "statusId", "assigned"] as const) {
+    for (const k of ["q", "statusId", "assigned", "city"] as const) {
       const v = str(k);
       if (v) out[k] = v;
     }
@@ -50,9 +63,10 @@ export const Route = createFileRoute("/admin/leads/")({
     const fu = str("followUp");
     if (fu === "overdue" || fu === "today" || fu === "upcoming") out.followUp = fu;
     const so = str("sort");
-    if (so === "oldest" || so === "follow_up") out.sort = so;
-    if (s["duplicates"] === true || s["duplicates"] === "true") out.duplicates = true;
-    if (s["open"] === true || s["open"] === "true") out.open = true;
+    if (so === "oldest" || so === "follow_up" || so === "qualification") out.sort = so;
+    const kind = ENQUIRY_KINDS.find((k) => k === s["kind"]);
+    if (kind) out.kind = kind;
+    for (const k of FLAGS) if (s[k] === true || s[k] === "true") out[k] = true;
     return out;
   },
   component: Leads,
@@ -67,8 +81,32 @@ function Leads() {
   const meta = useQuery({ queryKey: ["admin", "lead-meta"], queryFn: () => adminLeadMeta() });
   const list = useQuery({
     queryKey: ["admin", "leads", search],
-    queryFn: () => adminLeads({ data: { ...search, page: search.page ?? 1, pageSize: 25 } }),
+    queryFn: () =>
+      adminLeads({
+        data: {
+          ...search,
+          page: search.page ?? 1,
+          pageSize: 25,
+          tzOffsetMinutes: new Date().getTimezoneOffset(),
+        },
+      }),
     placeholderData: keepPreviousData,
+  });
+  const exportCsv = useMutation({
+    mutationFn: () => {
+      const { page: _page, ...filters } = search;
+      return adminExportLeads({ data: filters });
+    },
+    onSuccess: ({ csv, count }) => {
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `vyora-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast.success(`Exported ${count} ${count === 1 ? "lead" : "leads"}`);
+    },
+    onError: (e) => toast.error(decodeError(e).message),
   });
   const set = (patch: { [K in keyof Search]?: Search[K] | undefined }) =>
     navigate({
@@ -82,6 +120,15 @@ function Leads() {
         description="Every website enquiry lands here. Respond to new leads within one hour (lead-qualification SOP)."
         actions={
           <>
+            {can("leads.export") && (
+              <Button
+                variant="secondary"
+                loading={exportCsv.isPending}
+                onClick={() => exportCsv.mutate()}
+              >
+                <Download className="h-3.5 w-3.5" /> Export
+              </Button>
+            )}
             {can("leads.configure") && (
               <ButtonLink to="/admin/leads/settings" variant="secondary">
                 <Settings2 className="h-3.5 w-3.5" /> Pipeline stages
@@ -164,22 +211,37 @@ function Leads() {
         </select>
       </form>
       <div className="mb-4 flex flex-wrap items-center gap-4 text-xs">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={!!search.open}
-            onChange={(e) => set({ open: e.target.checked || undefined })}
-          />{" "}
-          Open only
-        </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={!!search.duplicates}
-            onChange={(e) => set({ duplicates: e.target.checked || undefined })}
-          />{" "}
-          Possible duplicates
-        </label>
+        {(
+          [
+            ["unread", "Unread"],
+            ["late", "Waiting too long"],
+            ["open", "Open only"],
+            ["duplicates", "Possible duplicates"],
+            ["spam", "Suspected spam"],
+          ] as const
+        ).map(([k, label]) => (
+          <label key={k} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!search[k]}
+              onChange={(e) => set({ [k]: e.target.checked || undefined })}
+            />
+            {label}
+          </label>
+        ))}
+        <select
+          aria-label="Type of enquiry"
+          className="rounded-sm border border-input bg-background px-2 py-1"
+          value={search.kind ?? ""}
+          onChange={(e) => set({ kind: (e.target.value || undefined) as Search["kind"] })}
+        >
+          <option value="">Every type</option>
+          {ENQUIRY_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
         <label className="flex items-center gap-2">
           Sort
           <select
@@ -194,15 +256,10 @@ function Leads() {
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="follow_up">Next follow-up</option>
+            <option value="qualification">Best qualified</option>
           </select>
         </label>
-        {(search.q ||
-          search.statusId ||
-          search.priority ||
-          search.followUp ||
-          search.assigned ||
-          search.open ||
-          search.duplicates) && (
+        {Object.keys(search).some((k) => k !== "page" && k !== "sort") && (
           <button
             type="button"
             className="underline"
@@ -225,10 +282,12 @@ function Leads() {
               "Name",
               "Project",
               "Budget",
+              "Fit",
               "Status",
               "Priority",
               "Assignee",
               "Follow-up",
+              "Last contact",
               "Received",
             ]}
             empty={list.data.items.length === 0}
@@ -247,8 +306,13 @@ function Leads() {
                     <Link
                       to="/admin/leads/$id"
                       params={{ id: l.id }}
-                      className="font-medium hover:text-bronze"
+                      className={`hover:text-bronze ${l.unread ? "font-semibold" : ""}`}
                     >
+                      {l.unread && (
+                        <span className="mr-2 inline-block h-2 w-2 rounded-full bg-bronze">
+                          <span className="sr-only">Unread</span>
+                        </span>
+                      )}
                       {l.name}
                     </Link>
                     {l.possibleDuplicate && (
@@ -258,8 +322,17 @@ function Leads() {
                     )}
                     <div className="text-xs text-muted-foreground">{l.city}</div>
                   </td>
-                  <td className="px-4 py-3 text-xs">{l.projectType || "—"}</td>
+                  <td className="px-4 py-3 text-xs">
+                    {l.projectType || "—"}
+                    {l.kind !== "enquiry" && (
+                      <span className="block text-muted-foreground">{KIND_LABEL[l.kind]}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-xs">{l.budget || "—"}</td>
+                  <td className="px-4 py-3 text-xs tabular-nums">
+                    {l.qualification || "—"}
+                    {l.score && <span className="ml-1 font-medium">{l.score}</span>}
+                  </td>
                   <td className="px-4 py-3">
                     <Badge tone={l.status.isWon ? "won" : l.status.isClosed ? "lost" : "open"}>
                       {l.status.label}
@@ -277,7 +350,11 @@ function Leads() {
                     {fmtDate(l.nextFollowUpAt, true)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                    {fmtDate(l.lastContactedAt)}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                     {fmtDate(l.submittedAt, true)}
+                    {l.slaDueAt && <ReplyDue due={l.slaDueAt} />}
                   </td>
                 </tr>
               );

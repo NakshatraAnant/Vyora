@@ -8,12 +8,21 @@ npm run lint             # eslint (prettier rules included)
 npm test                 # vitest: unit + integration (in-process Postgres via PGlite)
 npm run build            # production build
 npm run test:e2e         # HTTP smoke tests; needs a running server (BASE_URL, default :8080)
+npm run test:site        # every page, three sizes, in Chrome (BASE, default :8080)
+npm run test:journeys    # visitor forms and interactions in Chrome
+npm run test:journeys:admin   # staff journey; throwaway account, see the file header
 ```
 
 Integration tests create a fresh in-memory PostgreSQL per file, apply the real
 migrations and the real seed — no external services, no real customer data.
 
-## Results (28 Nov 2026, local Windows 11, Node 24)
+Latest results: [REPORT.md, section I](REPORT.md). The browser scripts send synthetic enquiries, so
+they refuse to run against anything but this machine unless told otherwise.
+
+The embedded local database handles one session at a time. Testing parallel requests on the
+Cloudflare build needs a real PostgreSQL.
+
+## Earlier results (28 Nov 2026, local Windows 11, Node 24)
 
 | Gate                    | Result                                                                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -39,14 +48,6 @@ migrations and the real seed — no external services, no real customer data.
 | 17    | Invalid data rejected safely                      | Zod validation tests, field errors, unsafe block values (javascript: links, external image URLs), disguised SVG upload rejected                                                  |
 | 18    | Existing interactions still work                  | Browser: animations, enquiry steps, filters; no console errors; no horizontal overflow at 375 px on public and admin pages                                                       |
 
-## Known issues / not verified
+## Not verified
 
-- Cloudflare Workers deployment not tested (no account/production DB available).
-- S3/R2 storage driver implemented but not exercised against a real bucket.
-- No automated browser (Playwright) suite in CI; browser workflows were run manually
-  in this session. Adding Playwright is recommended once CI exists.
-- Lighthouse / Core Web Vitals not measured; the original image assets are large
-  JPEGs (300–800 KB) — converting to AVIF/WebP with responsive sizes is the main
-  performance opportunity.
-- Server-function ids in the e2e script follow the dev-server format; that one
-  check is skipped automatically against production builds.
+See [REPORT.md, section I](REPORT.md).

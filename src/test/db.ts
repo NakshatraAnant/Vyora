@@ -1,17 +1,17 @@
 /**
- * Test database: a fresh in-process PostgreSQL (PGlite) per test file, migrated
- * with the real migrations and seeded with the real seed. No external services
- * and no real customer data.
+ * Test database: a private in-process PostgreSQL (PGlite) per test file, loaded from a
+ * snapshot built with the real migrations and the real seed (src/test/global-db.ts).
+ * No external services and no real customer data.
  */
+import { readFile } from "node:fs/promises";
+import { inject } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@/server/auth/password.server";
 import type { Actor } from "@/server/auth/types";
 import { setDbForTests, type Db } from "@/server/db/client.server";
 import * as schema from "@/server/db/schema";
-import { seed } from "@/server/db/seed";
 import { resetEnvForTests } from "@/server/env.server";
 import { ALL_PERMISSIONS, DEFAULT_ROLES } from "@/lib/permissions";
 
@@ -21,10 +21,9 @@ export async function setupTestDb() {
   process.env["NODE_ENV"] = "test";
   process.env["LOG_LEVEL"] = "error";
   resetEnvForTests();
-  const client = new PGlite();
+  const snapshot = new Blob([new Uint8Array(await readFile(inject("dbSnapshot")))]);
+  const client = new PGlite({ loadDataDir: snapshot });
   const db = drizzle(client, { schema }) as unknown as Db;
-  await migrate(drizzle(client), { migrationsFolder: "db/migrations" });
-  await seed(db);
   setDbForTests(db);
   return {
     db,
@@ -58,6 +57,7 @@ export async function makeActor(
     roleKey,
     roleName: role!.name,
     permissions: [...perms],
+    mfaEnabled: false,
     sessionId: crypto.randomUUID(),
     ipHash: null,
   };

@@ -10,7 +10,8 @@ import {
   adminSaveArticle,
   adminTerms,
 } from "@/functions/admin-content";
-import type { ArticleForm } from "@/lib/schemas";
+import { articleInput, type ArticleForm } from "@/lib/schemas";
+import { HistoryCard } from "@/components/admin/HistoryCard";
 import { Markdown } from "@/components/site/Markdown";
 import { MediaIdField } from "@/components/admin/MediaPicker";
 import {
@@ -326,6 +327,17 @@ function ArticleEditor() {
             onDescription={set("seoDescription")}
             fallbackTitle={f.title}
           />
+          {!isNew && (
+            <HistoryCard
+              type="article"
+              id={id}
+              disabled={readOnly}
+              onRestore={(s) => {
+                const p = articleInput.safeParse(s);
+                if (p.success) setF({ ...p.data, id });
+              }}
+            />
+          )}
           {!isNew && !readOnly && (
             <Button
               variant="danger"

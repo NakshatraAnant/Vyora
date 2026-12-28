@@ -3,6 +3,7 @@ import { img } from "@/assets/images";
 import { getAboutData } from "@/functions/public";
 import { imageSrc } from "@/lib/media";
 import { seoHead } from "@/lib/seo";
+import { Img } from "@/components/site/Img";
 import { PageHero } from "@/components/site/PageHero";
 import { Reveal, RevealImage } from "@/components/site/Reveal";
 import { Eyebrow, SectionHeading } from "@/components/site/Primitives";
@@ -45,10 +46,7 @@ function About() {
       />
 
       <section className="container-lux grid gap-14 py-28 md:py-40 lg:grid-cols-12">
-        <Reveal className="lg:col-span-5">
-          <Eyebrow>Introduction</Eyebrow>
-        </Reveal>
-        <Reveal className="lg:col-span-7">
+        <Reveal className="lg:col-span-8 lg:col-start-3">
           <p className="font-serif text-3xl leading-snug md:text-5xl">{c.statement}</p>
           <p className="mt-10 max-w-xl text-lg leading-relaxed text-muted-foreground">
             {c.statementBody}
@@ -62,15 +60,19 @@ function About() {
           { k: "Mission", t: c.mission, i: img.materials },
         ].map((b) => (
           <div key={b.k} className="relative min-h-[70svh] overflow-hidden bg-ink text-ivory">
-            <img
+            <Img
               src={b.i}
               alt=""
-              loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover opacity-50"
+              sizes="(min-width: 48rem) 50vw, 100vw"
+              className="absolute inset-0 h-full w-full object-cover opacity-60"
+            />
+            <div
+              className="absolute inset-0 bg-linear-to-t from-ink via-ink/70 to-ink/10"
+              aria-hidden
             />
             <Reveal className="relative flex h-full min-h-[70svh] flex-col justify-end p-8 md:p-16">
-              <p className="eyebrow text-stone">{b.k}</p>
-              <p className="mt-6 max-w-lg font-serif text-3xl leading-snug md:text-4xl">{b.t}</p>
+              <h2 className="text-lg text-stone">{b.k}</h2>
+              <p className="mt-4 max-w-lg font-serif text-3xl leading-snug md:text-4xl">{b.t}</p>
             </Reveal>
           </div>
         ))}
@@ -99,10 +101,9 @@ function About() {
             />
           </div>
           <div className="lg:col-span-6 lg:col-start-7">
-            {c.principles.map((p, i) => (
+            {c.principles.map((p) => (
               <Reveal key={p.title} className="border-t border-border py-10">
-                <p className="eyebrow text-bronze">Principle 0{i + 1}</p>
-                <h3 className="mt-3 text-3xl md:text-4xl">{p.title}</h3>
+                <h3 className="text-3xl md:text-4xl">{p.title}</h3>
                 <p className="mt-3 text-muted-foreground">{p.body}</p>
               </Reveal>
             ))}
@@ -118,9 +119,8 @@ function About() {
         />
         <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {c.modelSteps.map((s, i) => (
-            <Reveal key={s} delay={i * 0.06} className="border border-border p-8">
-              <p className="font-serif text-5xl text-bronze">0{i + 1}</p>
-              <p className="mt-8 text-2xl font-serif">{s}</p>
+            <Reveal key={s} delay={i * 0.06} className="border-t border-foreground/40 pt-5">
+              <p className="font-serif text-3xl">{s}</p>
             </Reveal>
           ))}
         </div>
@@ -135,12 +135,10 @@ function About() {
             />
             <ol className="mt-12 space-y-4">
               {process.map((p) => (
-                <Reveal key={p.n}>
-                  <li className="flex gap-6 border-b border-ivory/10 pb-4">
-                    <span className="eyebrow pt-1 text-bronze">{p.n}</span>
-                    <span className="font-serif text-2xl">{p.title}</span>
-                  </li>
-                </Reveal>
+                <li key={p.n} className="flex gap-6 border-b border-ivory/10 pb-4">
+                  <span className="eyebrow pt-1 text-bronze">{p.n}</span>
+                  <span className="font-serif text-2xl">{p.title}</span>
+                </li>
               ))}
             </ol>
           </div>
@@ -151,12 +149,10 @@ function About() {
             />
             <ul className="mt-12 space-y-5">
               {c.standards.map((s) => (
-                <Reveal key={s}>
-                  <li className="flex gap-4 text-lg text-ivory/80">
-                    <span className="mt-3 h-px w-6 shrink-0 bg-bronze" />
-                    {s}
-                  </li>
-                </Reveal>
+                <li key={s} className="flex gap-4 text-lg text-ivory/80">
+                  <span className="mt-3 h-px w-6 shrink-0 bg-bronze" aria-hidden />
+                  {s}
+                </li>
               ))}
             </ul>
           </div>

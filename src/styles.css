@@ -8,6 +8,9 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource-variable/manrope/wght.css";
+@import "@fontsource-variable/cormorant-garamond/wght.css";
+@import "@fontsource-variable/cormorant-garamond/wght-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -30,8 +33,8 @@
  */
 
 @theme inline {
-  --font-serif: "Cormorant Garamond", ui-serif, Georgia, serif;
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond Variable", ui-serif, Georgia, serif;
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
   --color-ivory: var(--ivory);
   --color-charcoal: var(--charcoal);
   --color-ink: var(--ink);
@@ -87,7 +90,8 @@
   --ink: oklch(0.195 0 0);
   --warm-grey: oklch(0.714 0.014 85);
   --stone: oklch(0.857 0.016 80);
-  --bronze: oklch(0.638 0.058 75);
+  /* Dark enough for small text on ivory (WCAG AA); lighter on dark sections, see .bg-ink below. */
+  --bronze: oklch(0.5 0.062 66);
   --background: var(--ivory);
   --foreground: var(--charcoal);
   --card: oklch(0.975 0.006 85);
@@ -122,14 +126,16 @@
   --sidebar-ring: var(--ring);
   --scrim: linear-gradient(
     180deg,
-    oklch(0.15 0 0 / 55%) 0%,
-    oklch(0.15 0 0 / 10%) 40%,
-    oklch(0.15 0 0 / 70%) 100%
+    oklch(0.15 0 0 / 58%) 0%,
+    oklch(0.15 0 0 / 12%) 30%,
+    oklch(0.15 0 0 / 45%) 62%,
+    oklch(0.15 0 0 / 84%) 100%
   );
   --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
+  --bronze: oklch(0.73 0.062 76);
   --background: var(--ink);
   --foreground: var(--ivory);
   --card: var(--charcoal);
@@ -147,6 +153,15 @@
     border-color: var(--color-border);
   }
 
+  /* Bronze needs to be lighter to be readable on ink. */
+  .bg-ink {
+    --bronze: oklch(0.73 0.062 76);
+  }
+  :focus-visible {
+    outline: 2px solid var(--bronze);
+    outline-offset: 3px;
+  }
+
   html {
     scroll-behavior: smooth;
   }
@@ -162,7 +177,11 @@
   h4 {
     font-family: var(--font-serif);
     font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   ::selection {
     background: var(--bronze);
@@ -178,9 +197,8 @@
 
 @utility eyebrow {
   font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  letter-spacing: 0.005em;
   font-weight: 500;
 }
 
@@ -209,5 +227,13 @@
   transition: background-size 0.5s var(--ease-lux);
   &:hover {
     background-size: 100% 1px;
+  }
+}
+
+@media print {
+  .no-print,
+  header.fixed,
+  footer {
+    display: none !important;
   }
 }

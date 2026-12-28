@@ -3,26 +3,12 @@
  * Defaults reproduce the original hand-written frontend copy exactly, so the
  * public site renders identically before anything is edited in the admin.
  */
-import type { BlockSpec, FieldSpec } from "./fields";
-
-const hero = (img: string): FieldSpec[] => [
-  { type: "text", key: "heroEyebrow", label: "Hero eyebrow" },
-  { type: "text", key: "heroTitle1", label: "Hero title — line 1" },
-  { type: "text", key: "heroTitle2", label: "Hero title — line 2 (italic)" },
-  { type: "text", key: "heroIntro", label: "Hero introduction", multiline: true },
-  { type: "image", key: "heroImage", label: "Hero image", help: `Default: ${img}` },
-  { type: "text", key: "heroAlt", label: "Hero image alt text" },
-];
-const seo: FieldSpec[] = [
-  { type: "text", key: "seoTitle", label: "SEO title", max: 70 },
-  { type: "text", key: "seoDescription", label: "SEO description", multiline: true, max: 170 },
-];
-const titleBody: FieldSpec[] = [
-  { type: "text", key: "title", label: "Title" },
-  { type: "text", key: "body", label: "Text", multiline: true },
-];
+import { PLATFORM_BLOCKS } from "./blocks-platform";
+import type { BlockSpec } from "./fields";
+import { hero, seo, titleBody } from "./fields-shared";
 
 export const BLOCKS = {
+  ...PLATFORM_BLOCKS,
   "site.general": {
     spec: {
       key: "site.general",
@@ -62,13 +48,13 @@ export const BLOCKS = {
     },
     defaults: {
       items: [
-        { to: "/about", label: "About" },
-        { to: "/what-we-do", label: "What We Do" },
-        { to: "/homes", label: "Our Expertise" },
+        { to: "/homes", label: "Homes" },
+        { to: "/atelier", label: "Atelier" },
+        { to: "/workplace", label: "Workplace" },
         { to: "/projects", label: "Projects" },
-        { to: "/materials", label: "Materials & Craft" },
-        { to: "/insights", label: "Insights" },
-        { to: "/contact", label: "Contact" },
+        { to: "/materials", label: "Materials" },
+        { to: "/inspiration", label: "Inspiration" },
+        { to: "/about", label: "About" },
       ],
     },
   },
@@ -82,6 +68,13 @@ export const BLOCKS = {
       fields: [
         { type: "text", key: "email", label: "Email" },
         { type: "text", key: "phone", label: "Phone" },
+        {
+          type: "text",
+          key: "whatsapp",
+          label: "WhatsApp number",
+          max: 20,
+          help: "With country code, e.g. +91… Leave empty to hide the WhatsApp links.",
+        },
         { type: "list", key: "studios", label: "Studios / locations" },
         { type: "text", key: "citiesLine", label: "Cities line (footer)" },
         {
@@ -99,6 +92,7 @@ export const BLOCKS = {
     defaults: {
       email: "[hello@your-domain.com]",
       phone: "[+91 00000 00000]",
+      whatsapp: "",
       studios: ["Delhi NCR — address to be confirmed", "Jaipur — address to be confirmed"],
       citiesLine: "Delhi NCR · Jaipur",
       social: [
@@ -308,25 +302,17 @@ export const BLOCKS = {
       group: "Pages",
       fields: [
         ...seo,
-        { type: "text", key: "heroEyebrow", label: "Hero eyebrow" },
         { type: "text", key: "heroLine1", label: "Hero headline — line 1" },
         { type: "text", key: "heroLine2", label: "Hero headline — line 2 (italic)" },
         { type: "text", key: "heroIntro", label: "Hero introduction", multiline: true },
         { type: "image", key: "heroImage", label: "Hero image" },
         { type: "text", key: "heroAlt", label: "Hero image alt text" },
-        { type: "text", key: "introEyebrow", label: "Introduction eyebrow" },
         { type: "text", key: "introTitle1", label: "Introduction title — line 1" },
         { type: "text", key: "introTitle2", label: "Introduction title — line 2 (italic)" },
         { type: "list", key: "introParagraphs", label: "Introduction paragraphs" },
-        { type: "list", key: "introWords", label: "Introduction keywords" },
-        { type: "text", key: "verticalsEyebrow", label: "Verticals eyebrow" },
         { type: "text", key: "verticalsTitle", label: "Verticals title" },
-        { type: "text", key: "workEyebrow", label: "Selected work eyebrow" },
         { type: "text", key: "workTitle", label: "Selected work title" },
         { type: "text", key: "workIntro", label: "Selected work introduction", multiline: true },
-        { type: "text", key: "philosophyTitle1", label: "Philosophy title — line 1" },
-        { type: "text", key: "philosophyTitle2", label: "Philosophy title — line 2 (italic)" },
-        { type: "text", key: "processEyebrow", label: "Process eyebrow" },
         { type: "text", key: "processTitle", label: "Process title" },
         { type: "text", key: "processIntro", label: "Process introduction", multiline: true },
         { type: "text", key: "materialsTitle", label: "Materials title" },
@@ -337,30 +323,22 @@ export const BLOCKS = {
       seoTitle: "VYORA — Spaces That Inspire. Precision That Endures.",
       seoDescription:
         "An integrated design-and-build enterprise shaping exceptional residential, workplace and hospitality environments in Delhi NCR and Jaipur.",
-      heroEyebrow: "VYORA · Integrated Design & Build",
       heroLine1: "Spaces That Inspire.",
       heroLine2: "Precision That Endures.",
       heroIntro:
         "An integrated design-and-build enterprise shaping exceptional residential, workplace and hospitality environments.",
       heroImage: "heroVilla",
       heroAlt: "Concept visualisation of a contemporary travertine villa at dusk",
-      introEyebrow: "The Enterprise",
       introTitle1: "Beyond Design.",
       introTitle2: "Into Every Detail.",
       introParagraphs: [
         "VYORA connects what is usually fragmented. Design, engineering, execution, materials, procurement and craftsmanship sit within one integrated enterprise — with one point of accountability.",
         "The result is authored design that survives contact with site: resolved in detail, built with discipline and finished to a standard that endures.",
       ],
-      introWords: ["Design", "Engineering", "Execution"],
-      verticalsEyebrow: "What We Do",
       verticalsTitle: "Three verticals. One standard.",
-      workEyebrow: "Selected Work",
       workTitle: "Illustrative studies in space and material.",
       workIntro:
         "Concept visualisations exploring the VYORA design language across residential, workplace and hospitality.",
-      philosophyTitle1: "Design With Intent.",
-      philosophyTitle2: "Build With Precision.",
-      processEyebrow: "Integrated Capabilities",
       processTitle: "One continuous line, from idea to handover.",
       processIntro:
         "Every stage is held within one enterprise — so nothing is lost between design intent and the finished space.",
@@ -692,9 +670,9 @@ export const BLOCKS = {
         { title: "Corporate Headquarters", image: "workplace" },
         { title: "Reception & Arrival", image: "boardroom" },
         { title: "Meeting & Boardrooms", image: "boardroom" },
-        { title: "Collaboration Spaces", image: "living" },
-        { title: "Executive Offices", image: "atelier" },
-        { title: "Flexible Workspaces", image: "facade" },
+        { title: "Collaboration Spaces", image: "workplace" },
+        { title: "Executive Offices", image: "boardroom" },
+        { title: "Flexible Workspaces", image: "workplace" },
       ],
       growthTitle: "Multi-location capability, as we grow.",
       growthBody:
@@ -823,13 +801,20 @@ export const BLOCKS = {
       description: "Must be drafted and approved by legal counsel (DPDP Act 2023) before launch.",
       fields: [
         ...seo,
+        {
+          type: "boolean",
+          key: "approved",
+          label: "Approved for publication",
+          help: "Turn on once counsel has approved the text. Until then the page carries a draft notice and is hidden from search engines.",
+        },
         { type: "text", key: "body", label: "Body (Markdown)", multiline: true, max: 40000 },
       ],
     },
     defaults: {
       seoTitle: "Privacy Policy",
       seoDescription: "Privacy Policy for the VYORA website.",
-      body: "[Placeholder] The final Privacy Policy will be drafted and reviewed by VYORA's legal advisers before launch.\n\nThis page is a structural placeholder so that the website's navigation is complete. No content on this page should be relied upon.",
+      approved: false,
+      body: "## What this page is\n\nThis describes what the website does with personal data today. It is a working draft for legal review under the Digital Personal Data Protection Act, 2023.\n\n## What we collect\n\n- What you type into a form: name, email, phone, city and details of your project.\n- Files you choose to attach.\n- The time you gave consent.\n- A one-way coded form of your IP address, used to limit spam. We do not store the address itself.\n\nBoards you save in the inspiration studio, and an unfinished design brief, stay in your own browser until you send them.\n\n## Why\n\nTo reply to you, prepare for a conversation and, if you go ahead, plan your project.\n\n## Who sees it\n\nVYORA team members whose role includes enquiries. Service providers that host the website, database and files and that deliver email: [to be confirmed].\n\n## How long we keep it\n\n[To be confirmed]\n\n## Your choices\n\nYou can ask what we hold, correct it, or withdraw consent and have it erased. Write to [to be confirmed].\n\n## Grievance contact\n\n[To be confirmed]\n\n## Cookies\n\nThis website sets no advertising or analytics cookies. A sign-in cookie is used only for VYORA staff.",
     },
   },
   "page.terms": {
@@ -840,13 +825,20 @@ export const BLOCKS = {
       description: "Must be drafted and approved by legal counsel before launch.",
       fields: [
         ...seo,
+        {
+          type: "boolean",
+          key: "approved",
+          label: "Approved for publication",
+          help: "Turn on once counsel has approved the text. Until then the page carries a draft notice and is hidden from search engines.",
+        },
         { type: "text", key: "body", label: "Body (Markdown)", multiline: true, max: 40000 },
       ],
     },
     defaults: {
       seoTitle: "Terms & Conditions",
       seoDescription: "Terms & Conditions for the VYORA website.",
-      body: "[Placeholder] The final Terms & Conditions will be drafted and reviewed by VYORA's legal advisers before launch.\n\nThis page is a structural placeholder so that the website's navigation is complete. No content on this page should be relied upon.",
+      approved: false,
+      body: "## Using this website\n\nThis website introduces VYORA and lets you contact us. Nothing on it is an offer or a contract. Work begins only under a signed agreement.\n\n## Images and projects\n\nImages are concept visualisations unless marked otherwise. Materials vary in colour and grain, and finished spaces will differ from visualisations.\n\n## Estimates\n\nAny figure shown by the budget tool is preliminary and is not a quotation.\n\n## What you send us\n\nSend only files you have the right to share.\n\n## Ownership\n\n[To be confirmed: ownership of website content, drawings and designs]\n\n## Liability, governing law and disputes\n\n[To be confirmed by legal advisers]",
     },
   },
 } satisfies Record<string, { spec: BlockSpec; defaults: Record<string, unknown> }>;

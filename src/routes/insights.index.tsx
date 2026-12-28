@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { getInsightsData } from "@/functions/public";
 import { imageSrc } from "@/lib/media";
 import { seoHead } from "@/lib/seo";
+import { Img } from "@/components/site/Img";
 import { Reveal } from "@/components/site/Reveal";
 import { Eyebrow } from "@/components/site/Primitives";
 import { PageError } from "@/components/site/States";
@@ -37,10 +38,10 @@ function Insights() {
     <>
       {featured && active === "All" && (
         <section className="relative min-h-[88svh] overflow-hidden bg-ink text-ivory">
-          <img
+          <Img
             src={imageSrc(featured.image.ref)}
             alt=""
-            fetchPriority="high"
+            priority
             className="absolute inset-0 h-full w-full object-cover opacity-60"
           />
           <div className="scrim absolute inset-0" aria-hidden />
@@ -49,8 +50,8 @@ function Insights() {
               Journal · Featured{featured.isSample ? " · Sample article" : ""}
             </p>
             <motion.h1
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 24 }}
+              animate={{ y: 0 }}
               transition={{ duration: 1.1 }}
               className="mt-6 max-w-4xl text-5xl leading-[1] md:text-7xl"
             >
@@ -60,7 +61,7 @@ function Insights() {
             <Link
               to="/insights/$slug"
               params={{ slug: featured.slug }}
-              className="mt-8 inline-block w-fit bg-ivory px-7 py-4 text-xs uppercase tracking-[0.2em] text-ink hover:bg-bronze hover:text-ivory"
+              className="mt-8 inline-block w-fit bg-ivory px-7 py-4 text-sm text-ink hover:bg-bronze hover:text-ivory"
             >
               Read article
             </Link>
@@ -72,8 +73,7 @@ function Insights() {
       >
         {active !== "All" && <h1 className="mb-10 text-5xl md:text-7xl">{active}</h1>}
         {active === "All" && !featured && <h1 className="mb-10 text-5xl md:text-7xl">Insights</h1>}
-        <div
-          role="tablist"
+        <nav
           aria-label="Filter articles"
           className="flex gap-2 overflow-x-auto border-b border-border pb-6"
         >
@@ -82,23 +82,22 @@ function Insights() {
               key={c}
               to="/insights"
               search={c === "All" ? {} : { category: c }}
-              role="tab"
-              aria-selected={active === c}
-              className={`shrink-0 px-4 py-2 text-xs uppercase tracking-[0.18em] ${active === c ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              aria-current={active === c ? "true" : undefined}
+              className={`shrink-0 px-4 py-2 text-sm ${active === c ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               {c}
             </Link>
           ))}
-        </div>
+        </nav>
         <div className="mt-14 grid gap-x-10 gap-y-16 md:grid-cols-2 lg:grid-cols-3">
           {list.map((a, i) => (
             <Reveal key={a.slug} delay={(i % 3) * 0.06}>
               <Link to="/insights/$slug" params={{ slug: a.slug }} className="group block">
                 <div className="aspect-[4/3] overflow-hidden bg-muted">
-                  <img
+                  <Img
                     src={imageSrc(a.image.ref)}
                     alt=""
-                    loading="lazy"
+                    sizes="(min-width: 64rem) 30vw, (min-width: 48rem) 46vw, 100vw"
                     className="h-full w-full object-cover transition-transform duration-[1600ms] group-hover:scale-105"
                   />
                 </div>

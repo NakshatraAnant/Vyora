@@ -1,0 +1,68 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bun install --frozen-lockfile
+      - run: npm run typecheck
+      - run: npm run lint
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bun install --frozen-lockfile
+      - run: npm test
+  # The production build, served for real: smoke tests, response headers, accessibility.
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      SITE_URL: https://vyora.invalid
+      STORAGE_DRIVER: local
+      BASE_URL: http://127.0.0.1:4173
+      BASE: http://127.0.0.1:4173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bun install --frozen-lockfile
+      - run: echo "APP_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: npm run build
+        env: { NITRO_PRESET: node-server }
+      - run: npm run db:setup
+      - name: Start the site
+        run: |
+          NODE_ENV=production PORT=4173 node .output/server/index.mjs > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$BASE/api/health" && break; sleep 1; done
+      - run: npm run test:e2e
+      - run: npm run test:site
+      - run: npm run test:journeys
+      - if: failure()
+        run: cat server.log

@@ -66,7 +66,7 @@ function Atelier() {
             className={`md:col-span-4 ${i % 2 ? "md:order-1 md:col-start-1" : "md:col-start-9"}`}
           >
             <p className="font-serif text-7xl text-bronze/70">{ch.numeral}</p>
-            <h2 className="mt-4 text-4xl md:text-5xl">{ch.title}</h2>
+            <h2 className="mt-4 text-4xl lg:text-5xl">{ch.title}</h2>
             <p className="mt-5 leading-relaxed text-muted-foreground">{ch.body}</p>
           </Reveal>
         </section>
@@ -75,7 +75,7 @@ function Atelier() {
         <Reveal className="container-lux max-w-3xl text-center">
           <h2 className="text-5xl md:text-7xl">{c.appointmentTitle}</h2>
           <p className="mx-auto mt-6 max-w-md text-muted-foreground">{c.appointmentBody}</p>
-          <CtaLink to="/contact" variant="light" className="mt-10">
+          <CtaLink to="/consultation" variant="light" className="mt-10">
             Request a consultation
           </CtaLink>
         </Reveal>

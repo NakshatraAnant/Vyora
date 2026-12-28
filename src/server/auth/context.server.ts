@@ -11,18 +11,31 @@ import {
   setCookie,
 } from "@tanstack/react-start/server";
 import { hasPermission, type Permission } from "@/lib/permissions";
-import { env } from "../env.server";
+import { env, mfaRequired } from "../env.server";
+import { isHttpsRequest, resolveClientIp } from "../lib/client-ip";
 import { hmacHex } from "../lib/crypto.server";
-import { forbidden, unauthenticated } from "../lib/errors";
+import { AppError, forbidden, unauthenticated } from "../lib/errors";
 import { actorFromToken } from "./auth.service.server";
 import type { Actor } from "./types";
+
+const header = (name: string) => {
+  try {
+    return getRequestHeader(name as Parameters<typeof getRequestHeader>[0]) ?? null;
+  } catch {
+    return null;
+  }
+};
 
 function secureCookies(): boolean {
   const mode = env().COOKIE_SECURE;
   if (mode === "true") return true;
   if (mode === "false") return false;
   try {
-    return getRequestUrl().protocol === "https:";
+    return isHttpsRequest({
+      protocol: getRequestUrl().protocol,
+      header,
+      trustProxy: env().TRUST_PROXY,
+    });
   } catch {
     return env().NODE_ENV === "production";
   }
@@ -55,12 +68,14 @@ export function readSessionToken(): string | undefined {
 }
 
 export async function clientIpHash(): Promise<string | null> {
-  let ip: string | undefined;
+  let socketIp: string | undefined;
   try {
-    ip = getRequestIP({ xForwardedFor: true }) ?? getRequestHeader("cf-connecting-ip") ?? undefined;
+    // Without xForwardedFor this is the TCP peer address, which a client cannot forge.
+    socketIp = getRequestIP();
   } catch {
-    ip = undefined;
+    socketIp = undefined;
   }
+  const ip = resolveClientIp({ header, socketIp, trustProxy: env().TRUST_PROXY });
   return ip ? hmacHex(`ip:${ip}`) : null;
 }
 
@@ -76,7 +91,17 @@ export function userAgent(): string | null {
 export async function getActor(): Promise<Actor | null> {
   const token = readSessionToken();
   if (!token) return null;
-  return actorFromToken(token, await clientIpHash());
+  const actor = await actorFromToken(token, await clientIpHash());
+  // Sliding sessions: when the server extends the session, extend the cookie too,
+  // otherwise an active user would still be signed out when the original cookie expires.
+  if (actor?.renewedUntil) {
+    try {
+      setSessionCookie(token, actor.renewedUntil);
+    } catch {
+      /* outside a request (tests) */
+    }
+  }
+  return actor;
 }
 
 export async function requireActor(): Promise<Actor> {
@@ -87,6 +112,11 @@ export async function requireActor(): Promise<Actor> {
 
 export async function requirePermission(...anyOf: Permission[]): Promise<Actor> {
   const a = await requireActor();
+  if (!a.mfaEnabled && mfaRequired())
+    throw new AppError(
+      "FORBIDDEN",
+      "Set up two-step verification under My account before using the admin.",
+    );
   if (!anyOf.some((p) => hasPermission(a.permissions, p))) throw forbidden();
   return a;
 }

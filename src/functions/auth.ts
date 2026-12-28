@@ -3,11 +3,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SessionUser } from "@/server/auth/types";
 import {
+  actorFromToken,
   authenticate,
   changeOwnPassword,
   completePasswordReset,
   createSession,
-  permissionsForRole,
   revokeSessionByToken,
 } from "@/server/auth/auth.service.server";
 import {
@@ -19,12 +19,17 @@ import {
   setSessionCookie,
   userAgent,
 } from "@/server/auth/context.server";
-import { db } from "@/server/db/client.server";
-import { roles } from "@/server/db/schema";
+import {
+  beginEnrolment,
+  completeChallenge,
+  confirmEnrolment,
+  createChallenge,
+  disableOwnMfa,
+} from "@/server/auth/mfa.server";
+import { mfaRequired } from "@/server/env.server";
 import { audit } from "@/server/lib/audit.server";
 import { enforceRateLimit } from "@/server/lib/rate-limit.server";
 import { run } from "@/server/lib/run.server";
-import { eq } from "drizzle-orm";
 
 const loginInput = z.object({
   email: z.string().trim().email().max(200),
@@ -36,10 +41,23 @@ export const getAdminSession = createServerFn({ method: "GET" }).handler(
     run(async () => {
       const a = await getActor();
       if (!a) return null;
-      const { sessionId: _s, ipHash: _i, ...user } = a;
-      return user;
+      const { sessionId: _s, ipHash: _i, renewedUntil: _r, ...user } = a;
+      return { ...user, mustEnrolMfa: !user.mfaEnabled && mfaRequired() };
     }),
 );
+
+/** Start a session for a user whose sign-in is complete, and record it. */
+async function openSession(userId: string, ipHash: string | null, method: string) {
+  const s = await createSession(userId, { ipHash, userAgent: userAgent() });
+  setSessionCookie(s.token, s.expiresAt);
+  const actor = await actorFromToken(s.token, ipHash);
+  await audit(actor, {
+    action: "auth.login",
+    entityType: "user",
+    entityId: userId,
+    metadata: { method },
+  });
+}
 
 export const login = createServerFn({ method: "POST" })
   .inputValidator((d: z.input<typeof loginInput>) => d)
@@ -50,22 +68,45 @@ export const login = createServerFn({ method: "POST" })
       await enforceRateLimit(`login:ip:${ipHash ?? "unknown"}`, 20, 15 * 60);
       await enforceRateLimit(`login:email:${email.toLowerCase()}`, 10, 15 * 60);
       const user = await authenticate(email, password);
-      const s = await createSession(user.id, { ipHash, userAgent: userAgent() });
-      setSessionCookie(s.token, s.expiresAt);
-      const [role] = await db().select().from(roles).where(eq(roles.id, user.roleId));
-      const actorLike = {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        roleKey: role!.key,
-        roleName: role!.name,
-        permissions: await permissionsForRole(role!.id, role!.key),
-      };
-      await audit(
-        { ...actorLike, sessionId: s.sessionId, ipHash },
-        { action: "auth.login", entityType: "user", entityId: user.id },
-      );
-      return actorLike satisfies SessionUser;
+      if (user.mfaEnabledAt)
+        return { step: "code" as const, challenge: await createChallenge(user.id) };
+      await openSession(user.id, ipHash, "password");
+      return { step: "done" as const };
+    }),
+  );
+
+const codeInput = z.object({
+  challenge: z.string().max(300),
+  code: z.string().trim().min(6).max(20),
+});
+/** Second sign-in step: authenticator or recovery code. */
+export const verifyLoginCode = createServerFn({ method: "POST" })
+  .inputValidator((d: z.input<typeof codeInput>) => d)
+  .handler(({ data }) =>
+    run(async () => {
+      const d = codeInput.parse(data);
+      const ipHash = await clientIpHash();
+      await enforceRateLimit(`mfa:ip:${ipHash ?? "unknown"}`, 30, 15 * 60);
+      const { userId, method } = await completeChallenge(d.challenge, d.code);
+      await openSession(userId, ipHash, method);
+      return { ok: true };
+    }),
+  );
+
+export const startMfa = createServerFn({ method: "POST" }).handler(() =>
+  run(async () => beginEnrolment(await requireActor())),
+);
+export const confirmMfa = createServerFn({ method: "POST" })
+  .inputValidator((d: { code: string }) => d)
+  .handler(({ data }) =>
+    run(async () => confirmEnrolment(await requireActor(), z.string().max(20).parse(data.code))),
+  );
+export const disableMfa = createServerFn({ method: "POST" })
+  .inputValidator((d: { password: string }) => d)
+  .handler(({ data }) =>
+    run(async () => {
+      await disableOwnMfa(await requireActor(), z.string().max(200).parse(data.password));
+      return { ok: true };
     }),
   );
 

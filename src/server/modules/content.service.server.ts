@@ -7,6 +7,7 @@ import { siteContent } from "../db/schema";
 import type { Actor } from "../auth/types";
 import { audit } from "../lib/audit.server";
 import { AppError } from "../lib/errors";
+import { recordRevision } from "./revisions.service.server";
 
 export async function getBlocks<K extends BlockKey>(
   keys: K[],
@@ -29,6 +30,12 @@ export async function getBlock<K extends BlockKey>(key: K): Promise<BlockValue<K
 export async function saveBlock(actor: Actor, key: string, value: unknown) {
   if (!isBlockKey(key)) throw new AppError("NOT_FOUND", "Unknown content block.");
   const parsed = schemaFor(BLOCKS[key].spec.fields).parse(value);
+  await recordRevision(
+    actor,
+    "site_content",
+    key,
+    (await getBlock(key)) as Record<string, unknown>,
+  );
   await db()
     .insert(siteContent)
     .values({ key, value: parsed, updatedById: actor.id, updatedAt: new Date() })
@@ -47,6 +54,12 @@ export async function saveBlock(actor: Actor, key: string, value: unknown) {
 
 export async function resetBlock(actor: Actor, key: string) {
   if (!isBlockKey(key)) throw new AppError("NOT_FOUND", "Unknown content block.");
+  await recordRevision(
+    actor,
+    "site_content",
+    key,
+    (await getBlock(key)) as Record<string, unknown>,
+  );
   await db().delete(siteContent).where(eq(siteContent.key, key));
   await audit(actor, {
     action: "content.block_reset",

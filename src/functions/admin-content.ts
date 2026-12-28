@@ -7,11 +7,13 @@ import {
   authorInput,
   materialInput,
   projectInput,
+  landingInput,
   serviceInput,
   supplierInput,
   termInput,
   verticalInput,
   type ArticleInput,
+  type LandingInput,
   type MaterialInput,
   type ProjectInput,
   type ServiceInput,
@@ -45,6 +47,14 @@ import {
   saveAuthor,
 } from "@/server/modules/insights.service.server";
 import {
+  adminGetLanding,
+  adminListLandings,
+  deleteLanding,
+  previewLanding,
+  saveLanding,
+} from "@/server/modules/landing.service.server";
+import { getRevision, listRevisions } from "@/server/modules/revisions.service.server";
+import {
   adminGetMaterial,
   adminListMaterials,
   deleteMaterial,
@@ -66,6 +76,7 @@ import {
   adminProjectOptions,
   deleteProject,
   listTerms,
+  previewProject,
   saveProject,
   saveTerm,
 } from "@/server/modules/portfolio.service.server";
@@ -373,6 +384,74 @@ export const adminSaveAuthor = createServerFn({ method: "POST" })
   .handler(({ data }) =>
     guarded(["insights.write"], authorInput, data, async (a, d) => ({
       id: (await saveAuthor(a, d)).id,
+    })),
+  );
+
+// ───────── landing pages ─────────
+export const adminLandings = createServerFn({ method: "GET" }).handler(() =>
+  guarded(["content.read"], z.unknown(), undefined, async () =>
+    (await adminListLandings()).map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      title: `${p.title} ${p.titleAccent}`.trim(),
+      city: p.city,
+      publicationStatus: p.publicationStatus,
+      updatedAt: p.updatedAt.toISOString(),
+    })),
+  ),
+);
+export const adminLanding = createServerFn({ method: "GET" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(({ data }) =>
+    guarded(["content.read"], idInput, data, async (_a, d) => {
+      const {
+        publishedAt: _p,
+        createdAt: _c,
+        updatedAt: _u,
+        deletedAt: _d,
+        ...rest
+      } = await adminGetLanding(d.id);
+      return rest;
+    }),
+  );
+export const adminSaveLanding = createServerFn({ method: "POST" })
+  .inputValidator((d: LandingInput) => d)
+  .handler(({ data }) =>
+    guarded(["site.write"], landingInput, data, async (a, d) => ({
+      id: (await saveLanding(a, d)).id,
+    })),
+  );
+export const adminDeleteLanding = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(({ data }) =>
+    guarded(["site.write"], idInput, data, async (a, d) => {
+      await deleteLanding(a, d.id);
+      return { ok: true };
+    }),
+  );
+
+// ───────── draft preview & version history ─────────
+export const adminPreviewProject = createServerFn({ method: "GET" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(({ data }) => guarded(["content.read"], idInput, data, (_a, d) => previewProject(d.id)));
+export const adminPreviewLanding = createServerFn({ method: "GET" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(({ data }) => guarded(["content.read"], idInput, data, (_a, d) => previewLanding(d.id)));
+const revisionQuery = z.object({
+  type: z.enum(["site_content", "project", "article", "material", "landing_page"]),
+  id: z.string().max(80),
+});
+export const adminRevisions = createServerFn({ method: "GET" })
+  .inputValidator((d: z.input<typeof revisionQuery>) => d)
+  .handler(({ data }) =>
+    guarded(["content.read"], revisionQuery, data, (_a, d) => listRevisions(d.type, d.id)),
+  );
+/** The stored snapshot. Restoring loads it into the editor, so saving re-validates it as usual. */
+export const adminRevision = createServerFn({ method: "GET" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(({ data }) =>
+    guarded(["content.read"], idInput, data, async (_a, d) => ({
+      snapshot: (await getRevision(d.id)).snapshot as Record<string, Json>,
     })),
   );
 

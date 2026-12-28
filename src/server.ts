@@ -2,6 +2,10 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { withRequestConnection } from "./server/db/client.server";
+import { env } from "./server/env.server";
+import { headerOptionsFor } from "./server/lib/request-security.server";
+import { applySecurityHeaders } from "./server/lib/security-headers";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -44,21 +48,58 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+/** Safety net for responses that never reached the middleware in src/start.ts (error pages). */
+function secured(request: Request, response: Response): Response {
+  if (response.headers.has("x-content-type-options")) return response;
+  const out = new Response(response.body, response);
+  applySecurityHeaders(out.headers, null, headerOptionsFor(request));
+  return out;
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
+let configLogged = false;
+/** Refuse to run half-configured: one clear log line, and nothing about it to visitors. */
+function configurationOk(): boolean {
+  try {
+    env();
+    return true;
+  } catch (error) {
+    if (!configLogged) console.error(error instanceof Error ? error.message : error);
+    configLogged = true;
+    return false;
+  }
+}
+
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+  async fetch(request: Request, runtimeEnv: unknown, ctx: unknown) {
+    if (!configurationOk())
+      return new Response(renderErrorPage(), {
+        status: 503,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "retry-after": "60",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+        },
+      });
     try {
-      const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return await withRequestConnection(ctx, async () => {
+        const handler = await getServerEntry();
+        const response = await handler.fetch(request, runtimeEnv, ctx);
+        return secured(request, await normalizeCatastrophicSsrResponse(response));
+      });
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return secured(
+        request,
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };

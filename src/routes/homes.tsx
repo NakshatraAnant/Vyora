@@ -31,11 +31,11 @@ export const Route = createFileRoute("/homes")({
 
 // Layout slots for the five-room gallery (fixed editorial composition).
 const roomCls = [
-  "md:col-span-8 aspect-[16/10]",
-  "md:col-span-4 aspect-[3/4]",
-  "md:col-span-5 aspect-[4/3]",
-  "md:col-span-3 aspect-[3/4]",
-  "md:col-span-4 aspect-[3/4]",
+  "aspect-[4/3] md:col-span-8 md:aspect-auto md:h-[clamp(24rem,46vw,42rem)]",
+  "aspect-[4/5] md:col-span-4 md:aspect-auto md:h-[clamp(24rem,46vw,42rem)]",
+  "aspect-[4/3] md:col-span-5 md:aspect-auto md:h-[clamp(20rem,32vw,30rem)]",
+  "aspect-[4/5] md:col-span-3 md:aspect-auto md:h-[clamp(20rem,32vw,30rem)]",
+  "aspect-[4/3] md:col-span-4 md:aspect-auto md:h-[clamp(20rem,32vw,30rem)]",
 ];
 
 function Homes() {
@@ -72,9 +72,9 @@ function Homes() {
         </div>
       </section>
       <section className="container-lux pb-28 md:pb-40">
-        <div className="flex items-end justify-between">
-          <SectionHeading eyebrow="Room by room" title="An immersive gallery." />
-          <ConceptTag className="hidden text-muted-foreground md:inline-block" />
+        <div className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
+          <SectionHeading eyebrow="Room by room" title="The rooms we think about most." />
+          <ConceptTag className="shrink-0 text-muted-foreground" />
         </div>
         <div className="mt-14 grid gap-6 md:grid-cols-12">
           {rooms.map((r, i) => (
@@ -82,13 +82,12 @@ function Homes() {
               key={`${i}-${r.title}`}
               type="button"
               onClick={() => setOpen(i)}
-              className={`group relative block text-left ${roomCls[i] ?? roomCls[4]}`}
-              aria-label={`Open ${r.title} image`}
+              className={`group relative block overflow-hidden text-left ${roomCls[i] ?? roomCls[4]}`}
             >
-              <RevealImage src={imageSrc(r.image)} alt={r.title} className="absolute inset-0" />
-              <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ink/80 to-transparent p-6 text-ivory">
+              <RevealImage src={imageSrc(r.image)} alt="" className="absolute inset-0" />
+              <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ink/90 to-transparent p-6 pt-20 text-ivory">
                 <p className="font-serif text-2xl">{r.title}</p>
-                <p className="text-xs text-ivory/70">{r.body}</p>
+                <p className="text-sm text-ivory/85">{r.body}</p>
               </div>
             </button>
           ))}
@@ -98,7 +97,7 @@ function Homes() {
         <div className="container-lux grid items-center gap-14 md:grid-cols-2">
           <RevealImage src={img.courtyard} alt="Villa courtyard concept" className="aspect-[4/5]" />
           <Reveal>
-            <p className="eyebrow text-bronze">A project story · Illustrative</p>
+            <p className="eyebrow text-bronze">An illustrative story</p>
             <h2 className="mt-6 text-4xl leading-tight md:text-6xl">{c.storyTitle}</h2>
             <p className="mt-6 leading-relaxed text-ivory/70">{c.storyBody}</p>
             <CtaLink to="/contact" variant="light" className="mt-10">

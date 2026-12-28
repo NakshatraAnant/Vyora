@@ -12,6 +12,8 @@ import {
   FileText,
   Gem,
   Image as ImageIcon,
+  MapPin,
+  Mails,
   Inbox,
   KeyRound,
   LayoutDashboard,
@@ -29,12 +31,16 @@ import {
 import { useState, type ComponentType } from "react";
 import { getAdminSession, logout } from "@/functions/auth";
 import { hasPermission, type Permission } from "@/lib/permissions";
+import { NotificationBell } from "@/components/admin/NotificationBell";
 import { Logo } from "@/components/site/Header";
 
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ location }) => {
     const user = await getAdminSession();
     if (!user) throw redirect({ to: "/admin/login", search: { redirect: location.href } });
+    // The server refuses every admin call until this is done, so go straight to where it is done.
+    if (user.mustEnrolMfa && location.pathname !== "/admin/account")
+      throw redirect({ to: "/admin/account" });
     return { user };
   },
   head: () => ({
@@ -72,6 +78,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
         icon: Inbox,
         perm: ["leads.read_all", "leads.read_assigned"],
       },
+      { to: "/admin/deliveries", label: "Message log", icon: Mails, perm: ["leads.read_all"] },
     ],
   },
   {
@@ -90,6 +97,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
         icon: Shapes,
         perm: ["content.read"],
       },
+      { to: "/admin/landings", label: "City pages", icon: MapPin, perm: ["content.read"] },
       { to: "/admin/materials", label: "Materials", icon: Gem, perm: ["content.read"] },
       { to: "/admin/suppliers", label: "Suppliers", icon: Truck, perm: ["content.read"] },
       { to: "/admin/articles", label: "Insights", icon: BookOpen, perm: ["content.read"] },
@@ -200,6 +208,15 @@ function AdminLayout() {
         </div>
       )}
       <main id="main" className="min-w-0 px-4 py-8 md:px-8 lg:px-10">
+        {user.mustEnrolMfa ? (
+          <p role="status" className="mb-6 border-l-2 border-bronze bg-card p-4 text-sm">
+            Every team member needs two-step verification. Set it up below to continue.
+          </p>
+        ) : (
+          <div className="mb-4 flex justify-end">
+            <NotificationBell />
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

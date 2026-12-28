@@ -10,7 +10,8 @@ import {
   adminSuppliers,
   adminTerms,
 } from "@/functions/admin-content";
-import type { MaterialForm } from "@/lib/schemas";
+import { materialInput, type MaterialForm } from "@/lib/schemas";
+import { HistoryCard } from "@/components/admin/HistoryCard";
 import { MediaIdField } from "@/components/admin/MediaPicker";
 import { PublicationCard, SlugInput, useDelete, useSave, type Pub } from "@/components/admin/forms";
 import {
@@ -282,6 +283,17 @@ function MaterialEditor() {
               ))}
             </div>
           </Card>
+          {!isNew && (
+            <HistoryCard
+              type="material"
+              id={id}
+              disabled={readOnly}
+              onRestore={(s) => {
+                const p = materialInput.safeParse(s);
+                if (p.success) setF({ ...p.data, id });
+              }}
+            />
+          )}
           {!isNew && !readOnly && (
             <Button
               variant="danger"

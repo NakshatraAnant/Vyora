@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  Link,
   createRootRouteWithContext,
   useRouter,
   useRouterState,
@@ -13,32 +12,17 @@ import { useEffect, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import { Header } from "../components/site/Header";
 import { Footer } from "../components/site/Footer";
+import { NotFound } from "../components/site/NotFound";
 
+import serifFont from "@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url";
+import sansFont from "@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { getSiteShell } from "../functions/public";
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
+  return <NotFound />;
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -83,43 +67,43 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // Site-wide shell content (navigation, contact, footer, SEO defaults) managed in /admin.
   loader: () => getSiteShell(),
   staleTime: 60_000,
-  head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "VYORA — Integrated Design & Build Enterprise" },
-      {
-        name: "description",
-        content:
-          "VYORA is a design-led integrated design-and-build enterprise for premium residences, workplaces and hospitality.",
-      },
-      { name: "author", content: "VYORA" },
-      { property: "og:title", content: "VYORA — Integrated Design & Build Enterprise" },
-      {
-        property: "og:description",
-        content:
-          "VYORA is a design-led integrated design-and-build enterprise for premium residences, workplaces and hospitality.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Manrope:wght@300;400;500;600&display=swap",
-      },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    // Admin-managed defaults (Website → Pages & settings → SEO defaults). Each content route
+    // sets its own head(); these apply where a page does not. og:image is added per page
+    // (with this block's share image as the fallback) by seoHead in src/lib/seo.ts.
+    const seo = loaderData?.["site.seo"];
+    const title = seo?.defaultTitle || "VYORA — Integrated Design & Build Enterprise";
+    const description =
+      seo?.defaultDescription ||
+      "VYORA is a design-led integrated design-and-build enterprise for premium residences, workplaces and hospitality.";
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title },
+        { name: "description", content: description },
+        { name: "author", content: "VYORA" },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [
+        {
+          rel: "stylesheet",
+          href: appCss,
+        },
+        { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+        ...[serifFont, sansFont].map((href) => ({
+          rel: "preload",
+          href,
+          as: "font",
+          type: "font/woff2",
+          crossOrigin: "anonymous" as const,
+        })),
+      ],
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

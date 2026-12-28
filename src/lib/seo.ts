@@ -8,6 +8,12 @@ export function siteUrlFrom(matches: readonly Match[] | undefined): string {
   return d?.siteUrl ?? "";
 }
 
+/** Default social share image from the admin SEO settings (root loader data). */
+export function shareImageFrom(matches: readonly Match[] | undefined): string | undefined {
+  const d = matches?.[0]?.loaderData as { "site.seo"?: { shareImage?: string } } | undefined;
+  return d?.["site.seo"]?.shareImage || undefined;
+}
+
 export function pageMeta(title: string, description: string) {
   const full = /VYORA/.test(title) ? title : `${title} — VYORA`;
   return [
@@ -38,8 +44,9 @@ export function seoHead(o: {
   if (og && o.type) og["content"] = o.type;
   meta.push({ property: "og:url", content: url });
   meta.push({ property: "og:site_name", content: "VYORA" });
-  if (o.image) {
-    const src = imageSrc(o.image);
+  const image = o.image || shareImageFrom(o.matches);
+  if (image) {
+    const src = imageSrc(image);
     const abs = src.startsWith("http") ? src : `${base}${src}`;
     meta.push({ property: "og:image", content: abs }, { name: "twitter:image", content: abs });
   }

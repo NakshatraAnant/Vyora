@@ -1,6 +1,16 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { headerOptionsFor } from "./server/lib/request-security.server";
+import { applySecurityHeaders, newNonce } from "./server/lib/security-headers";
+
+/** Outermost: gives each request a script nonce and puts the security headers on its response. */
+const securityMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const cspNonce = newNonce();
+  const result = await next({ context: { cspNonce } });
+  applySecurityHeaders(result.response.headers, cspNonce, headerOptionsFor(request));
+  return result;
+});
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -31,5 +41,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [securityMiddleware, errorMiddleware, csrfMiddleware],
 }));

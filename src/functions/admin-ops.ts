@@ -13,6 +13,10 @@ import {
   addLeadNote,
   assignableUsers,
   clearDuplicateFlag,
+  consultationUpdateInput,
+  exportLeads,
+  logContact,
+  updateConsultation,
   createManualLead,
   deleteLead,
   getLead,
@@ -28,6 +32,15 @@ import {
   updateLead,
   type LeadListQuery,
 } from "@/server/modules/leads.service.server";
+import {
+  deliveryQuery,
+  listDeliveries,
+  markNotificationsRead,
+  myNotifications,
+  opportunisticTick,
+  retryDelivery,
+} from "@/server/modules/notifications.service.server";
+import { resetMfaFor } from "@/server/auth/mfa.server";
 import {
   auditEntityTypes,
   auditQuery,
@@ -112,6 +125,62 @@ export const adminCreateLead = createServerFn({ method: "POST" })
     guarded(["leads.write"], manualLeadInput, data, (a, d) => createManualLead(a, d)),
   );
 
+const contactInput = z.object({
+  id: z.string().uuid(),
+  channel: z.enum(["call", "whatsapp", "email", "meeting"]),
+});
+export const adminLogContact = createServerFn({ method: "POST" })
+  .inputValidator((d: z.input<typeof contactInput>) => d)
+  .handler(({ data }) =>
+    guarded(["leads.write"], contactInput, data, async (a, d) => {
+      await logContact(a, d.id, d.channel);
+      return { ok: true };
+    }),
+  );
+export const adminUpdateConsultation = createServerFn({ method: "POST" })
+  .inputValidator((d: z.input<typeof consultationUpdateInput>) => d)
+  .handler(({ data }) =>
+    guarded(["leads.write"], consultationUpdateInput, data, async (a, d) => {
+      await updateConsultation(a, d);
+      return { ok: true };
+    }),
+  );
+export const adminExportLeads = createServerFn({ method: "POST" })
+  .inputValidator((d: LeadListQuery) => d)
+  .handler(({ data }) =>
+    guarded(["leads.export"], leadListQuery, data, (a, q) => exportLeads(a, q)),
+  );
+
+// ───────── notifications ─────────
+export const adminNotifications = createServerFn({ method: "GET" }).handler(() =>
+  guarded(["dashboard.view", ...LEAD_READ], z.unknown(), undefined, async (a) => {
+    const canLeads = LEAD_READ.some((p) => hasPermission(a.permissions, p));
+    if (canLeads) await opportunisticTick();
+    return myNotifications(a);
+  }),
+);
+const readInput = z.object({
+  ids: z.union([z.literal("all"), z.array(z.string().uuid()).max(100)]),
+});
+export const adminMarkRead = createServerFn({ method: "POST" })
+  .inputValidator((d: z.input<typeof readInput>) => d)
+  .handler(({ data }) =>
+    guarded(["dashboard.view", ...LEAD_READ], readInput, data, async (a, d) => {
+      await markNotificationsRead(a, d.ids);
+      return { ok: true };
+    }),
+  );
+export const adminDeliveries = createServerFn({ method: "GET" })
+  .inputValidator((d: z.input<typeof deliveryQuery>) => d)
+  .handler(({ data }) =>
+    guarded(["leads.read_all"], deliveryQuery, data, (_a, q) => listDeliveries(q)),
+  );
+export const adminRetryDelivery = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(({ data }) =>
+    guarded(["leads.read_all"], idInput, data, (a, d) => retryDelivery(a, d.id)),
+  );
+
 export const adminSaveLeadStatus = createServerFn({ method: "POST" })
   .inputValidator((d: z.input<typeof statusInput>) => d)
   .handler(({ data }) =>
@@ -161,9 +230,22 @@ export const adminIssueReset = createServerFn({ method: "POST" })
         throw new AppError("FORBIDDEN", "Only a Super Admin can reset a Super Admin's password.");
       const r = await issuePasswordReset(a, d.id);
       return {
+        // Relative when SITE_URL is not configured; the admin page completes it with its own origin.
         url: `${env().SITE_URL}/admin/reset?token=${encodeURIComponent(r.token)}`,
         expiresInMinutes: r.expiresInMinutes,
       };
+    }),
+  );
+export const adminResetMfa = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(({ data }) =>
+    guarded(["users.manage"], idInput, data, async (a, d) => {
+      const target = (await listUsers()).find((u) => u.id === d.id);
+      if (!target) throw new AppError("NOT_FOUND", "User not found.");
+      if (target.roleKey === "super_admin" && a.roleKey !== "super_admin")
+        throw new AppError("FORBIDDEN", "Only a Super Admin can do this for a Super Admin.");
+      await resetMfaFor(a, d.id);
+      return { ok: true };
     }),
   );
 export const adminSaveRole = createServerFn({ method: "POST" })
