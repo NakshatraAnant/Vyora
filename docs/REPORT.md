@@ -1,6 +1,6 @@
 # VYORA transformation report
 
-28 December 2026. All work is in the working tree of this repository and **uncommitted**.
+28 December 2026. The work is on the `main` branch, from commit `5b0a6cc`.
 
 ## A. Summary
 
@@ -137,8 +137,8 @@ was only tried with six requests at once.
 
 ## J. Build and deployment
 
-Both builds succeed: the default Cloudflare one, and Node (`NITRO_PRESET=node-server`). Nothing has been
-deployed, pushed or committed, and no production data was touched. The migration ran on the local
+Both builds succeed: the default Cloudflare one, and Node (`NITRO_PRESET=node-server`). The code is on
+GitHub. I have not deployed it, and no production data was touched. The migration ran on the local
 development database only.
 
 On Cloudflare, use a pooled database address (Hyperdrive, or the Neon or Supabase pooler), because
